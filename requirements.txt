@@ -1,0 +1,5 @@
+# Exact versions installed and verified in the project's .venv (Python 3.11.9).
+# Keep this list minimal; add a dependency only when a task requires it and
+# record the reason in docs/DECISIONS.md.
+numpy==2.4.6
+pytest==9.2.0
