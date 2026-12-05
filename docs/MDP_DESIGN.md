@@ -73,6 +73,13 @@ per level, validated, strictly increasing), `ExerciseSettings`, `HARDER_DIRECTIO
 (angle +1, zone -1, repetitions +1) and `simulation_example_config()`, the only place
 where the [SIM] numbers above appear. Code names never use anatomical movement terms.
 
+**Geometry (DEV-004B).** The seven quantities behind "clock position", "shoulder
+angle" and "target zone" (direction, anatomical angle, radial reach, zone area,
+hand-to-target distance, ROM, repetition completion), the representations A, B, C, D
+and the recommended interface boundary are analysed in `EXERCISE_GEOMETRY.md`.
+Model A is unchanged and stays the experimental baseline; nothing is adopted (D-033,
+Proposed). Open questions Q-17..Q-21 (§14).
+
 ## 4. State space
 
 **Model A [REQ: Spec §4.4.1, EQ8]**
@@ -221,6 +228,13 @@ Choosing is an academic-model decision [APPROVAL] (A-3 in `ADVISOR_QUESTIONS.md`
 - Implementation (DEV-003): `backend/rl/episode.py` (`StepOutcome`,
   `TerminationReason`, `TransitionResult`, `make_transition`). Step limits of a
   simulation are not modelled there.
+- Implementation notes (DEV-006) [PROP]: the TD target of `backend/rl/q_learning.py` is
+  `y = r` for a terminal step (SESSION_COMPLETED, PATIENT_QUIT) and
+  `y = r + gamma * max_{a' in M(s')} Q(s', a')` for CONTINUE and for truncated steps
+  (SAFETY_STOP). The runner (`backend/training/runner.py`) passes `terminal` and
+  `truncated` from `TransitionResult`, and `next_mask = None` for a terminal step. No safety
+  stopping rule exists, so truncation is exercised only through the `safety_stop_rule` test
+  hook. Q-16 stays Open: switching to "terminal" is a flag change in the runner.
 - Sets per session: not specified anywhere. [SIM] value to be chosen in
   simulation; real use [APPROVAL].
 - R-11: the Q-table persists per patient [REQ, interpreted: Spec §4.5, NFR5].
@@ -257,6 +271,57 @@ observation; it is in `LatentSnapshot` only (not observable, not part of Model A
   design.
 - Circularity risk: the simulator must not be shaped so that a particular reward or
   policy succeeds [PROP].
+
+### Experimental reward (DEV-005) [PROP] / [SIM]
+
+Code: `backend/reward/` (D-034, Proposed). Every weight and threshold below is a
+simulation placeholder: not clinical, not approved [SIM], [APPROVAL]. The reward is
+computed from the observation of the set that follows the decision (the action after
+set t sets the difficulty of set t+1, so the reward of step t uses set t+1) and the step
+outcome. Notation: R required repetitions, m completed, A target accuracy, Q movement
+quality, T completion time.
+
+    s_acc = A (0 if missing)         s_q = Q (0 if missing)         s_comp = m / R
+    s_time = 0 if m = 0; else tau = T / m: 1 if tau <= tau_ok, 0 if tau >= tau_max,
+             (tau_max - tau) / (tau_max - tau_ok) in between
+    total = fsum(w_a s_acc, w_q s_q, w_t s_time, w_c s_comp,
+                 b [SESSION_COMPLETED], challenge, -P [PATIENT_QUIT])
+
+[SIM] example: w_a = w_q = w_t = w_c = b = 1 (EQ9 is unweighted), P = 5 (more than the sum
+of the four weights, so every quit step is negative), tau_ok = 4 s, tau_max = 12 s per
+repetition. The mean target error in degrees is not used: it depends on the zone
+geometry (`EXERCISE_GEOMETRY.md` §7, rule 3); the accuracy fraction is unit-free.
+
+| Outcome | Requires | Quit penalty | Session bonus | Episode semantics |
+|---------|----------|--------------|---------------|-------------------|
+| CONTINUE | completed, no early termination | 0 | 0 | not terminal |
+| SESSION_COMPLETED | completed, no early termination | 0 | b | terminal |
+| PATIENT_QUIT | early termination | P | 0 | terminal |
+| SAFETY_STOP | any consistent observation | 0 | 0 | truncated (D-030, Q-16) |
+
+Mapping from `TransitionResult`: (CONTINUE, none) to CONTINUE; (SESSION_COMPLETED, none)
+to SESSION_COMPLETED; (EARLY_TERMINATION, PATIENT_QUIT) to PATIENT_QUIT;
+(EARLY_TERMINATION, SAFETY_STOP) to SAFETY_STOP. The reward never permits or forbids
+an action. Missing data scores 0 and is named; invalid data raises (never clamped).
+
+Optional challenge term (EXPERIMENTAL, OFF by default): `challenge = weight * g(A)`, with
+g = 1 inside a band [band_low, band_high] and falling linearly to 0 over `ramp` outside
+it. [SIM] placeholders: weight 1, band [0.6, 0.9], ramp 0.3. Risks: the band is a target
+success rate, which is a difficulty target that is not approved; with the term ON the
+reward penalises accuracy above the band, against "accurate does not mean too easy"; the
+agent can reach the band by shrinking the zone instead of through therapeutic load;
+tuning band and weight on the simulator is circular; multiplicative gating was rejected
+(it sends an accurate set to about 0).
+
+Conformance with the spec sign rules (default configuration): optimal gives r > 0 for
+completed sets (yes); too hard gives r < 0 only on a patient quit (a completed hard set
+scores at least w_c > 0); **too easy gives r near 0 is not implemented**: it needs an
+approved reference (an effort signal, a success band or a level; Q-4, A-13, P-16).
+
+Easy-bias (measured, descriptive, `experiments/reward_curves.py`, RESEARCH_NOTES §8): on
+the simulator the default reward is highest at the easiest demo setting for all six
+profiles. This is the Spec §4.8 III risk made concrete and must be read together with any
+later learning result.
 
 ## 11. Cold start
 
@@ -330,6 +395,33 @@ stopping a session from the gate is deferred and needs clinical approval.
   and termination distribution, since difficulty transitions are deterministic [PROP].
 - Evaluation in a computer simulation (learning, adaptation, convergence)
   [REQ: Spec §4.10].
+- Implementation notes (DEV-006, tabular Q-Learning) [PROP, D-035..D-038]:
+  - Masked max: `V(s') = max_{a' in M(s')} Q(s', a')`. `M(s')` is a boolean mask built by the
+    runner; invalid or forbidden actions never enter a target and are never selected.
+    Default mask = the actions permitted by the safety gate (`MaskMode.PERMITTED`); the
+    experimental `MaskMode.VALID` uses all valid actions and lets the gate override.
+  - Executed action: the update uses the action the gate executed and the reward of the
+    set it produced; the proposed action and the override reasons are only logged (Q-6
+    stays Open, see below). Under Model A this keeps `s' = f(s, a_executed)` deterministic.
+  - Exploration: epsilon-greedy with a fixed draw order (one uniform draw always, then one
+    index draw), random tie-break among maximisers, `epsilon_k = max(eps_min, eps0 * d^k)`
+    with k = successful sessions so far. Tsiakas "decrease by 0.01%" is read as `d = 0.9999`
+    [EVID, interpreted]; the subtractive reading `eps - 0.0001` is the alternative (Q-15).
+  - Hand example of the update, verified exactly by `tests/test_q_learning.py`:
+    `RESEARCH_NOTES.md` §9.
+  - Non-Markov termination (§6 R-1): the same `(s, a)` is a CONTINUE step at set t < N and
+    a terminal SESSION_COMPLETED step (with the bonus) at set N; the set index is not in
+    Model A, so Q-Learning averages over that mix. Documented, not fixed.
+- Implementation notes (DEV-007, Dyna-Q) [PROP, D-039, `backend/rl/dyna_q.py`]:
+  - `DynaQAgent` subclasses the Q-Learning agent and overrides only `learn`: direct update,
+    then `Model(s, a) <- (r, s', mask of s', terminal, truncated)`, then n planning updates
+    that call the inherited `update` on a stored outcome (same TD rules and masks).
+  - Baseline model: last observation (Tsiakas Fig. 2, deterministic environment); option:
+    all outcomes (empirical distribution). Under Model A `s'` is exact, the model error is in
+    the reward and the terminal flag (RESEARCH_NOTES §10).
+  - Planning samples uniformly from observed pairs with the separate planning stream of
+    `make_streams`; unobserved pairs keep exactly Q0. With n = 0 the agent equals Q-Learning
+    exactly, at agent level and runner level. n = 100 is an experimental value, not an optimum.
 
 ## 14. Open questions
 
@@ -342,14 +434,19 @@ Status: Open / Partly answered by spec / Answered by spec.
 | Q-3 | Model B: proxy, measurement, discretisation; is Model B approved? | Open |
 | Q-4 | Reward function definition and weights. | Partly answered by spec (EQ9 components and sign rules; no definitions or weights) |
 | Q-5 | Episode definition; Q-table per patient across sessions? | Partly answered by spec (session episode, Fig. 4; carry-over of difficulty open) |
-| Q-6 | Learn from proposed or executed action when safety overrides. | Open |
+| Q-6 | Learn from proposed or executed action when safety overrides. | Open (DEV-006 implements "executed" as the planned stance, D-037; the proposed action is logged; advisor question A-5) |
 | Q-7 | Safety rules and source of pain/discomfort input. | Open (spec defines no safety layer) |
 | Q-8 | Initial difficulty and Q-table initialisation. | Open |
 | Q-9 | Is set-end adaptation confirmed by the spec? | Open (spec ambiguous, §2) |
-| Q-10 | Evaluation metrics and baselines. | Partly answered by spec (§4.9 success metrics, §4.10 tests; baselines open) |
-| Q-11 | Meaning of target angle: clock position or anatomical angle, plane of motion, unit. | Open |
-| Q-12 | Unit of target zone size (degrees, pixels, cm) or spatial radius. | Open |
+| Q-10 | Evaluation metrics and baselines. | Partly answered by spec (§4.9 success metrics, §4.10 tests; baselines open). DEV-008 proposes simulation baselines (fixed difficulty, a rule baseline) and metrics for the synthetic experiments (D-040 to D-044, Proposed, `EXPERIMENTS.md`); the clinical metrics and success targets stay open |
+| Q-11 | Meaning of target angle: clock position or anatomical angle, plane of motion, unit. See `EXERCISE_GEOMETRY.md` §2-§6 and Q-17, Q-18, Q-21. | Open |
+| Q-12 | Unit of target zone size (degrees, pixels, cm) or spatial radius. See `EXERCISE_GEOMETRY.md` §5 (D1) and Q-19. | Open |
 | Q-13 | Repetitions per set or per session. | Open |
 | Q-14 | Which specification file is authoritative (DR-1, D-020). | Open (human decision; no substantive difference found) |
 | Q-15 | Source of alpha = 0.1 and the epsilon schedule. | Open |
-| Q-16 | Safety stop: terminal or truncated for bootstrapping? | Open (proposal: truncated, §8 R-2) |
+| Q-16 | Safety stop: terminal or truncated for bootstrapping? | Open (proposal: truncated, §8 R-2; DEV-006 bootstraps on truncation, flag-only change) |
+| Q-17 | Clock reference frame: patient frame or screen frame; mirrored display; which side is 3 o'clock for each arm (affects Spec §4.10 test 1). | Open |
+| Q-18 | Clock centre: shoulder of the moving arm (Fig. 3), chest or midline (interview line 44), or a fixed screen point. | Open |
+| Q-19 | Target zone: an area around a target point (2-D, for example a fraction of arm length) or an angular tolerance (1-D, degrees)? Refines Q-12. | Open |
+| Q-20 | Repetition completion rule: hand inside the zone (for how long?), return to a start pose? | Open |
+| Q-21 | Shoulder angle definition for FR2: which vectors (upper arm or shoulder to wrist, versus trunk or vertical), which plane, which landmarks (FR2 names no trunk landmark). | Open |

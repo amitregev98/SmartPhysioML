@@ -43,6 +43,10 @@ Clinician input / Background. "Tsiakas" = `references/tsiakas_2015.pdf`, PDF pag
 | F-13 | Spec §3.3, §4.5, Fig. 4, EQ1, EQ15, EQ17; Tsiakas §3 p.3, §6 pp.6-7, Fig. 2 p.3 | alpha 0.1, gamma 0.9, N = 100 (figure only). Tsiakas: gamma 0.9, N = 100, deterministic model, visited pairs only. No learning rate found in Tsiakas. Deterministic last-outcome model can mislead planning on stochastic patients. | Requirement + Verified evidence | MDP_DESIGN §13; Q-15 |
 | F-14 | NotebookLM §6-7 | ReADAPT summary (state, actions, reward) matches Tsiakas §4.2-4.4. Unsupported: set-level claim (F-5), "clinical literature confirms" (no source), 20% velocity threshold (F-8). Cites older spec numbering. | Recommendation (unapproved) | Do not rely on unsupported claims |
 | F-15 | Both spec versions | Sutton & Barto (2018) and Kim et al. (2023) cited but not in the reference list; Pope (1997) and Sassi et al. (2025) listed but not cited. Official only: §4.4 refers to "Section 3.5" (now §4.5); §4.5 ends with a dangling "is illustrated in". | Background (editorial) | Report to advisor (A-9) |
+| F-16 | Spec §4.1, §4.3.1-4.3.2, §4.4.1, FR2; `EXERCISE_GEOMETRY.md` §2 | Seven quantities are distinct: clock direction, anatomical shoulder angle, radial reach, target zone, hand-to-target distance, ROM, repetition completion. The spec defines none of the mappings (plane, unit, centre, side, completion rule). | Requirement gap (DEV-004B analysis) | Q-11, Q-17..Q-21 |
+| F-17 | Spec Fig. 1 (image3.png) | "Target 1-2 o'clock" with "Shoulder angle 128" is consistent with 30 deg per hour of frontal-plane elevation (1 o'clock = 150, 2 o'clock = 120), but the chart is titled "Shoulder flexion" (sagittal term) over a frontal back view: internally ambiguous. Illustration, not a definition. | Requirement (illustration); analysis | Q-17, Q-21 |
+| F-18 | Interview lines 25, 44-46 | The band variant centres the clock at the chest (strong hand); "enlarging the clock" makes the patient work harder, which we read as an effort progression rather than a range-of-motion progression [PROP, interpretation of line 46; confirm with the clinician, P-13]; distance and angle are measured separately; ROM is measured clinically. | Clinician input | Q-18, P-10, P-13 |
+| F-19 | `backend/core/difficulty.py`, `backend/simulation/patient.py`, `backend/rl/*` | The zone is an angular tolerance; `backend.rl` is geometry-free but structure-coupled to Model A (three dimensions). | Code analysis | `EXERCISE_GEOMETRY.md` §7; D-033 |
 
 ## 3. Working assumptions
 
@@ -63,6 +67,10 @@ Not clinically validated:
   (D-027).
 - A-7 [PROP]/[APPROVAL]: a clock-face position is not an anatomical shoulder angle;
   no mapping is assumed.
+- A-8 [PROP]: until Q-17..Q-21 are answered, the target angle of Model A is read as an
+  abstract demanded angle (unchanged, D-027). Interpretation D1 (elevation on the lateral
+  half of the clock, h = (180 - theta)/30) is only a documented interpretation, not an
+  approved mapping (`EXERCISE_GEOMETRY.md` §5).
 
 ## 4. Specification versions
 
@@ -189,6 +197,28 @@ For a first set:
 - Profile names sound clinical but the profiles are not patient models. Metric
   definitions remain [APPROVAL] (F-9, Q-3, P-6, P-7, P-9).
 
+### 6.6 Numerical guard and pairing notes (DEV-005, from the DEV-004 review) [SIM]
+
+- R-1 (guard): extreme but individually valid profile values (for example
+  `time_noise_sd = 1000`, `session_variability_sd = 1000`, or a capacity of 1e308 with an
+  improvement of 1e308 per session) used to raise a bare `OverflowError` or
+  `ZeroDivisionError`, or to give infinite times. `backend/simulation/patient.py` now raises
+  `SimulationNumericalError`, naming the quantity (session capacity, effective capacity,
+  relative demand, reached angle, repetition time, sums). It never clamps, because that would
+  change the model silently. The checks only read values: SHA-256 of `repr()` of all 2160
+  sets (6 profiles, seeds 0..19, 3 settings, 2 sessions, 3 sets) is identical before and
+  after the change, `695d88a6e06f6576c9089e2ca4abd18fe13fe5658a43e6304c3e47de767bb805`
+  (pinned in `tests/test_simulator_numerics.py`). After this error the patient must be
+  discarded (the random generator has already advanced). `profiles.py` is unchanged;
+  `reach_capacity_deg = 1e-300` is numerically valid but outside the meaningful domain.
+  A capacity so small that theta / A_k overflows (about A0 < 1e-306 for theta = 150) now
+  raises `SimulationNumericalError`; before the guard it produced an immediate-quit
+  observation (DEV-005 review R-2).
+- R-2 (pairing): common random numbers pair two patients exactly only for the first set (a
+  later set depends on the fatigue and on the quit point of the earlier ones). The reward
+  diagnostic therefore uses first sets only. DEV-006 and DEV-008 should use fresh patients or
+  one generator per session (no code change here).
+
 ## 7. Known limitations
 
 - No clinical thresholds or difficulty values are validated. All are TBD or [SIM].
@@ -198,10 +228,301 @@ For a first set:
 - Markov limitation: Model A omits hidden history; the process is partially
   observable and non-stationary (F-4).
 - Dyna-Q's model is a deterministic last-outcome model in Tsiakas, whereas patient
-  outcomes are stochastic; planning may amplify model error with few real sets (F-13).
+  outcomes are stochastic; planning may amplify model error with few real sets (F-13;
+  analysed and implemented in §10).
 - Tabular RL needs a small discrete state space; Model B may enlarge it and slow
   learning.
 - Per-patient learning has few samples per session; this motivates Dyna-Q but
   must be checked by experiment.
 - Clinical input is a single interview (21.4.2026), an opinion and not validation.
 - MediaPipe Pose accuracy and its effect on measured angles have not been evaluated.
+- 2-D camera projection (DEV-004B): out-of-plane arm movement shortens the projected arm
+  (radial reach rho) and changes the projected elevation alpha; a trunk reference for the
+  shoulder angle is undefined (FR2 lists shoulder, elbow, wrist only).
+- The reward of DEV-005 is a proposal with placeholder values; see section 8.
+- The DEV-008 experiments (section 11, `EXPERIMENTS.md`) are descriptive, synthetic and based on 10
+  replicates; their verdicts are not clinical findings and not corrected for multiple comparisons.
+
+## 8. Experimental reward function (DEV-005) [SIM]
+
+**Everything here is SIMULATION-ONLY and unapproved.** Code: `backend/reward/` (D-034,
+Proposed). Formulas, termination table and sign-rule conformance are in `MDP_DESIGN.md` §10.
+Script: `.venv\Scripts\python.exe -m experiments.reward_curves --seed 2026 [--svg-dir results/reward_curves]`.
+
+### 8.1 [SIM] values (fixed before anything was run)
+
+Weights 1 each (EQ9 is unweighted), session bonus 1, quit penalty 5, time score full up to
+4 s and zero from 12 s per repetition (chosen from the simulator's time scale, T0 of 2.5 to
+4 s, so the score is not saturated; a circularity caveat: the thresholds depend on the
+simulator). Challenge term OFF; example band [0.6, 0.9], ramp 0.3, weight 1.
+No value was changed after the script ran.
+
+### 8.2 Worked examples (R, m, A, Q, T; verified by tests to 1e-12)
+
+| # | Observation | Outcome | Total |
+|---|-------------|---------|-------|
+| E1 | 5, 5, 0.8, 0.7, 25 s | CONTINUE | 3.375 |
+| E2 | same | SESSION_COMPLETED | 4.375 |
+| E3 | 5, 2, 0.5, 0.6, 14 s, early termination | PATIENT_QUIT | -2.875 |
+| E4 | 5, 0, none, none, 0 s, early termination | PATIENT_QUIT | -5.0 (all three measurements missing) |
+| E5 | as E3 | SAFETY_STOP | 2.125 |
+| E6 | 3, 3, 1.0, 0.95, 9 s | CONTINUE | 3.95 |
+| E7 | E6 with the challenge term | CONTINUE | 4.6167 |
+| E8 | E1 with the challenge term | CONTINUE | 4.375 |
+
+### 8.3 Data categories
+
+| Category | Examples | In simulation | From a camera | Used by the reward |
+|----------|----------|---------------|---------------|--------------------|
+| Measured performance | hit fraction, repetitions, time, completion | as simulated observations | yes (FR3, FR4) | yes |
+| Simulated observations | `SetObservation` fields; formulas [SIM] | yes | stand-in for measurements | yes, same interface |
+| Inferred effort or challenge | success band g(A); quality proxy as "control" | derived | derived | only the optional term (OFF) |
+| True pain or fatigue | latent fatigue; pain | latent fatigue only | not reliably (pain needs self-report, Tsiakas §4.2; interview line 40) | never |
+
+The simulator's quality proxy exp(-strain) correlates with latent fatigue by design; the
+reward uses it as an observation, never as a fatigue measurement.
+
+### 8.4 Easy-bias (prediction, then measurement)
+
+Prediction before running: in the simulator a larger zone never lowers accuracy (P-1) and a
+smaller angle never completes fewer repetitions (P-2), so the default reward is expected to
+be highest at the easiest settings. This is the Spec §4.8 III risk ("may favor exercises
+that are either too easy or too difficult") made concrete.
+
+Measurement (descriptive, seed 2026, 200 first sets per cell, mean total, default / with the
+challenge term; easy (0,2,0) = 30 deg, 15 deg, 3 reps; medium (2,1,1) = 90, 10, 5; hard
+(4,0,3) = 150, 5, 10):
+
+| Profile | easy | medium | hard |
+|---------|------|--------|------|
+| limited | 3.894 / 4.608 | 2.067 / 2.092 | -3.979 / -3.979 |
+| intermediate | 3.971 / 4.645 | 3.885 / 4.657 | 1.817 / 1.817 |
+| advanced | 3.979 / 4.646 | 3.972 / 4.642 | 3.844 / 4.732 |
+| fatigue_sensitive | 3.968 / 4.635 | 3.803 / 4.578 | -1.946 / -1.946 |
+| gradually_improving | 3.877 / 4.604 | 2.579 / 2.631 | -3.713 / -3.713 |
+| variable | 3.919 / 4.608 | 3.738 / 4.544 | 1.244 / 1.257 |
+
+The default reward is highest at the easy setting for all six profiles. For `advanced` the
+margin is only 0.007 (3.979 against 3.972 at medium), within sampling noise, so "easy wins" is
+a tendency there, not a measured ranking (DEV-005 review R-3). With the challenge
+term ON the winner is easy for four profiles, medium for intermediate and hard for advanced
+(by 0.012 and 0.086 over the next best, within sampling noise for intermediate), so the term helps only for strong profiles and
+does not change the picture for weak ones. The values were not tuned in response. These
+numbers describe the reward on this simulator; they are not a result about any agent or patient.
+
+### 8.5 Risks and limitations
+
+- Challenge shaping: the band is an unapproved target success rate; with the term ON the
+  reward penalises accuracy above the band; the agent could shrink the zone to reach the
+  band instead of increasing therapeutic load; tuning band and weight on the simulator is
+  circular; multiplicative gating was rejected. A level-based reward in the style of
+  Tsiakas §4.4 (growing with the exercise level [EVID]) needs the state in the reward and a
+  monotonic difficulty assumption (P-1, P-15): deferred.
+- "Too easy gives r near 0" (Spec Fig. 4) is not implemented: it needs an effort signal,
+  a success band or a level, none of which is approved (A-13, P-16).
+- Time thresholds confound patient speed (profile T0) with difficulty.
+- A constant per-step offset is rejected: a negative offset makes a patient quit (terminal,
+  value 0) an escape route, the argument of D-030.
+- The reward is computed from simulated observations: evaluation stays model-based (§6.4).
+- Not every early termination means excessive difficulty (Tsiakas §5.5 lists several causes
+  [EVID]); the quit penalty is a fixed value that attributes no cause, and a safety stop
+  carries none.
+
+## 9. Tabular Q-Learning (DEV-006) [SIM]
+
+**Everything here is SIMULATION-ONLY and experimental.** Code: `backend/rl/q_learning.py`,
+`backend/training/runner.py` (D-035..D-038, Proposed). Demo:
+`.venv\Scripts\python.exe -m experiments.train_agent --agent q-learning --profile intermediate --episodes 300 --seed 2026`.
+
+### 9.1 Values and their status
+
+| Value | Setting | Label |
+|-------|---------|-------|
+| alpha | 0.1 | [REQ] Spec EQ15; no source in Tsiakas (Q-15); used experimentally |
+| gamma | 0.9 | [REQ] Spec EQ17; Tsiakas also uses 0.9 [EVID] |
+| epsilon | eps0 = 0.9, factor 0.9999 per successful session, minimum 0 | [EVID, interpreted] Tsiakas §6 "decrease by 0.01%"; the subtractive reading (eps - 0.0001) is the alternative |
+| Q0 | 0 | [SIM] (Q-8 open) |
+| sets per session N, start state (2,1,1), 300 episodes | 5, (2,1,1), 300 | [SIM] fixed before any run, not tuned |
+
+### 9.2 Hand example (verified exactly by `tests/test_q_learning.py`)
+
+Toy MDP: 3 states, 3 actions, alpha = 0.1, gamma = 0.9, Q0 = 0. Masks M(0) = [T,T,F],
+M(1) = [T,T,T], M(2) = [T,F,T]. Seven updates in order:
+
+| # | (s, a, r, s') | flag | max term used | target y | new Q(s, a) |
+|---|---------------|------|---------------|----------|-------------|
+| H1 | (0, 1, 2.0, 1) | normal | 0 | 2.0 | Q(0,1) = 0.2 |
+| H2 | (1, 0, 1.0, 0) | normal | max over {0,1} of (0, 0.2) = 0.2 | 1.18 | Q(1,0) = 0.118 |
+| H3 | (2, 0, -1.0, 2) | normal | max over {0,2} = 0 | -1.0 | Q(2,0) = -0.1 |
+| H4 | (2, 2, -2.0, 2) | normal | max over {0,2} of (-0.1, 0) = 0 | -2.0 | Q(2,2) = -0.2 |
+| H5 | (1, 2, 0.5, 2) | normal | max over {0,2} of (-0.1, -0.2) = -0.1 | 0.41 | Q(1,2) = 0.041 |
+| H6 | (0, 0, 3.0, 1) | terminal | not used | 3.0 | Q(0,0) = 0.3 |
+| H7 | (0, 1, 1.0, 1) | truncated | max(0.118, 0, 0.041) = 0.118 | 1.1062 | Q(0,1) = 0.29062 |
+
+Final table: `[[0.3, 0.29062, 0], [0.118, 0, 0.041], [-0.1, 0, -0.2]]`. Contrasts that each prove
+one rule: H5 with an unmasked max would give Q(1,2) = 0.05; H6 bootstrapped would give 0.31062;
+H7 treated as terminal would give 0.28.
+
+### 9.3 Runner trace (verified exactly)
+
+With the DEV-005 observation E1 (reward 3.375 for CONTINUE, 4.375 for SESSION_COMPLETED),
+N = 3, a greedy agent with Q0 = 0: the first update gives Q = 0.3375; the second gives 0.4375
+(different pair) or 0.3375 + 0.1 (4.375 - 0.3375) = 0.74125 (same pair).
+
+### 9.4 What the demo shows, and what it does not
+
+Descriptive output of the exact command above (seed 2026, intermediate patient, default
+reward, no extra safety constraint): every one of the 300 sessions was completed (the
+intermediate profile never quits at these settings), 1200 real updates covered 179 of the
+420 state-action pairs, and the greedy policy of the most visited states keeps the start
+state (KEEP) or points back toward it (for example INCREASE_REPS from (2,1,0), DECREASE_REPS
+from (2,1,2)). The greedy path from the start state stays at the start state. This is a
+visit-count bias, not a learned preference: with Q0 = 0, mostly positive rewards and a table far
+from converged, the most-updated entries (KEEP at the start state) have climbed furthest from
+Q0 and therefore have the highest Q, which is why the greedy policy stays at the start state
+(DEV-006 review R-2). With 1200
+updates and epsilon near 0.9 the table is far from converged, so this is not evidence for or
+against the easy-bias of §8.4. **The default reward favours easy settings on this simulator, so
+a learned policy that moves toward easy settings reflects the reward and the simulator, not a
+clinical finding**; this run does not show such a drift. One seed and one patient: a smoke
+demonstration, not an evaluation (DEV-008).
+
+### 9.5 Limitations
+
+- Epsilon stays near 0.9 for the whole demo (0.9999^300 is about 0.97), so the behaviour during
+  training is mostly exploratory. Q-Learning is off-policy, so the greedy policy is still
+  learned from that data, but 1200 updates are a small sample.
+- Non-Markov termination: the same (s, a) is a CONTINUE step at set t < N and a terminal step
+  with a bonus at set N, and the set index is not in Model A (MDP_DESIGN §6 R-1). Q-Learning
+  averages over this mix.
+- Learning from the executed action (Q-6) and truncation on a safety stop (Q-16) are planned
+  stances, not approved answers. `MaskMode.VALID` leaves "phantom" entries for actions that
+  the gate always replaces by KEEP (never updated, they keep Q0).
+- One patient stream per run: two agents with the same seed see the same patient draws only
+  until their actions differ (DEV-004 review R-2); DEV-008 must not claim pathwise pairing.
+- `safety_stop_rule` is a test hook; no stopping rule exists or is approved.
+- Fix of DEV-005 review R-1: a Python int beyond float range now raises
+  `InvalidObservationError` (observations) or `ValueError` (configuration) instead of a bare
+  `OverflowError`.
+- Fix of DEV-006 review R-3: `TrainingLog.real_steps` and `planning_updates` are PER-RUN counts
+  (the change of the agent's counters during one `run_training` call), so a reused agent does
+  not leak earlier runs into a log (DEV-008).
+
+## 10. Dyna-Q model (DEV-007) [PROP] / [SIM]
+
+**SIMULATION-ONLY and experimental.** Code: `backend/rl/dyna_q.py` (D-039, Proposed). Demo:
+`.venv\Scripts\python.exe -m experiments.train_agent --agent dyna-q --planning-steps 100 --model last --profile intermediate --episodes 300 --seed 2026`.
+The number of planning steps n = 100 is the specification Fig. 4 / Tsiakas (2015, section 6)
+setting, used as an experimental value, not as an optimum.
+
+### 10.1 Algorithm in one paragraph
+
+After every real step: (1) the inherited Q-Learning update; (2) `Model(s, a) <- (r, s', mask of
+s', terminal, truncated)`; (3) n times: draw a pair uniformly from the observed pairs with the
+SEPARATE planning generator, read its stored outcome, apply the same `update`. Planning therefore
+uses the same TD rules as real learning (terminal gives y = r, truncated bootstraps, masked
+max), never touches an unobserved entry, and with n = 0 equals Q-Learning bit for bit.
+
+### 10.2 Model choice
+
+| | Last observation (baseline) | All outcomes (option) |
+|---|---|---|
+| Stores per (s, a) | the latest outcome | every outcome, in order |
+| Planning draws | the pair | the pair, then one stored outcome uniformly (empirical distribution) |
+| Source | Tsiakas Fig. 2 "assuming deterministic environment" (via MDP_DESIGN §13); Sutton and Barto tabular Dyna-Q | standard sample-model extension; no source in `references/` [PROP] |
+| Stationary stochastic patient | biased toward the last sample, high variance | consistent: fixed point uses the empirical mean target |
+| Non-stationary patient | follows recent outcomes of revisited pairs; rarely visited pairs replay stale ones | weighs old and new equally: slow to follow improvement |
+| Memory | O(#pairs) | O(#real steps) |
+
+### 10.3 Bias of repeated planning on one pair, (1 - alpha)^k
+
+Planning k times on a pair with a fixed stored target y gives `Q - y <- (1 - alpha)^k (Q - y)`.
+With n planning steps spread over P observed pairs, k is about n / P per real step. For
+alpha = 0.1, n = 100: P = 1 gives 0.9^100 = 2.66e-5 (Q equals the last sample's target; the
+alpha-averaging of noisy rewards is lost); P = 50 gives k about 2 and 0.9^2 = 0.81. So early in
+learning the effective step size of Dyna-Q approaches 1 and Q follows the most recent noisy
+reward [PROP, analysis]. This (1 - alpha)^k effect explains the loss of averaging (higher
+variance of Q), NOT the level of the values seen in the demo below.
+
+Observed in the demo run (seed 2026, intermediate profile, 300 episodes, n = 100; reproduced by
+the Developer in DEV-007 Cycle 2): the Q values of the start state are all between 36.8 and 39.2
+(last-observation model) versus 6.4 to 18.6 for Q-Learning. The level comes from the fixed point
+of the learned model. The mean step reward in that run is r_bar = 3.90, so
+r_bar / (1 - gamma) = 3.90 / 0.1 = about 39.0, the value of a session that never ends. Model A has
+no set index, so the masked max in the target keeps following outcomes that are stored as
+CONTINUE, as if the session never ended, and planning performs value iteration on a model without
+a horizon. A real session from the start has at most N - 1 = 4 decisions and returns only about
+13.3 discounted (mean over the 300 sessions: 13.31 for Dyna-Q, 13.24 for Q-Learning). This is a
+descriptive observation of one run, not an evaluation.
+
+### 10.4 Model content and the terminal flag
+
+Under Model A the next state `s' = f(s, a_executed)` is deterministic (MDP_DESIGN §6), so the
+stored `s'` is exact; model error is only in the reward and the terminal flag. Non-Markov
+termination (MDP_DESIGN §6 R-1): the same (s, a) is CONTINUE at set t < N and a terminal
+SESSION_COMPLETED step (with the bonus) at set N. The last-observation model replays whichever
+came last, so planning can treat a pair as terminal with the bonus for many updates; the
+all-outcomes model mixes the contexts in proportion to how the behaviour policy visited them.
+Neither fixes the missing set index (a remedy needs approval). Quits make the flag and the
+reward stochastic in the same way.
+
+The opposite direction (CONTINUE replay): a pair whose last stored outcome is CONTINUE is replayed
+as continuing even if it is often the last decision of a session, so planning can overestimate
+values toward r_bar / (1 - gamma). ALL_OUTCOMES reduces but does not remove this: in the same run
+(seed 2026, n = 100) its start-state row is 23.8 to 30.6 (last-observation: 36.8 to 39.2;
+Q-Learning: 6.4 to 18.6; real discounted return about 13.3 in all three).
+
+Note for DEV-008: the Q levels of Dyna-Q and Q-Learning are therefore not comparable as value
+estimates of the real 4-decision session. Compare the policies by their real-environment
+evaluation, not by Q values.
+
+### 10.5 Other notes and limitations
+
+- Sampling: uniform over observed PAIRS (Tsiakas section 3 wording "randomly selects previously
+  visited state-action pairs"). Sutton and Barto sample a visited state, then an action taken in
+  it; the difference is documented, not implemented.
+- Pairing (DEV-004 review R-2): two agents with the same seed see the same patient draws only
+  until their actions differ; with n > 0 the actions differ early, so runs are not pathwise
+  paired. DEV-008 must not claim pairing.
+- Easy-bias of the default reward (§8.4) applies equally.
+- Model bias and the non-Markov terminal flag can make Dyna-Q with n = 100 learn worse or noisier
+  than Q-Learning on this simulator. That is a legitimate result for DEV-008, not a defect;
+  neither the simulator nor the reward was tuned for it.
+- Deferred: prioritized sweeping, Dyna-Q+, model forgetting, two-stage sampling.
+
+## 11. Simulation experiments (DEV-008) [SIM] / [PROP]
+
+Everything below is SYNTHETIC and NON-CLINICAL. The protocol, the hypotheses and the verdict rules were
+fixed before the run (`workflow/tasks/DEV-008/PLAN.md`, reproduced in `EXPERIMENTS.md` §6); the full tables,
+the schema and the commands are in `EXPERIMENTS.md`. Seed 2026, 6 profiles, 10 replicates, 300 training
+episodes, frozen-policy evaluation, default and challenge reward side by side, 252.9 s on one process.
+
+Findings (descriptive, no multiple-comparison correction):
+
+- **Easy-bias confirmed on the evaluation level (RESEARCH_NOTES §8.4).** `fixed_easiest` (D = 0) has the
+  highest discounted return under both rewards, above every learner, pooled over profiles (not in every
+  profile: under the challenge reward in `advanced`, `fixed_hardest` and `dyna_q_n100` exceed it). H2 (easy
+  drift under the default reward) is supported for Dyna-Q with n = 20 and n = 100 (easier than the start
+  state in 4 and 5 of 6 profiles, none harder); because only the planning variants (also the least
+  reproducible policies) show it, the drift cannot be attributed to the reward alone and planning-model
+  artefacts are a confound. It is inconclusive for Q-Learning and n = 5. For Q-Learning the "no drift" cells are mostly
+  the visit-count artefact named in advance (§9.4): its greedy path stays at the start state in 9 or 10 of 10
+  replicates in 5 of 6 profiles.
+- **H1 (planning is more sample efficient than Q-Learning) is not robustly supported.** Under the default
+  reward n = 100 meets the pre-registered "supported" rule (4 of 6 profiles positive, none negative); n = 5 and
+  n = 20 are inconclusive (`limited` is negative); under the challenge reward all three are inconclusive. Where
+  the default-reward AUC rises, D falls and completion is at the ceiling (except `fatigue_sensitive`, where
+  the AUC rises by 2.288 with completion 0.792), which the easy-bias predicts. The
+  clearest reward-independent gain is `fatigue_sensitive` (completion 0.40 to 0.79 with n = 100); the clearest
+  loss is `limited` with n = 5 and 20. This agrees with the prediction of §10.3-10.4 that replaying a
+  horizon-free model can hurt.
+- **Planning makes the learned policy less reproducible:** the share of replicates with the modal final greedy
+  path is 0.1 to 0.3 for n = 20 and 100 (Q-Learning 0.6 to 1.0) and the second-half policy-change fraction is
+  0.152 for n = 100 versus 0.054.
+- **H3: no method is overall better or worse than the rule baseline** (8 of 8 overall verdicts "mixed or
+  inconclusive"; RL is better where quits occur, worse on D where the patient has capacity). The rule targets
+  the same [SIM] accuracy band as the challenge term.
+- Q values were not compared across methods (§10.4); methods were compared by real-environment evaluation.
+- Limitations: Model A greedy policies are open-loop within a session; pairing is exact only for the first set
+  of an evaluation session (R-2); `gradually_improving` capacity grows without bound at the evaluated session
+  index; epsilon stays near 0.88 during training; no simulator, reward or [SIM] value was tuned.

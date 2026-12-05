@@ -27,6 +27,14 @@ numbers, "common random numbers"):
 - `start_session`: one `rng.standard_normal()`  (delta_n).
 - every repetition: `rng.random()` (u_k), then `rng.standard_normal(3)` which gives
   (z_e, z_q, z_t). All four are drawn BEFORE the quit check, even if the patient quits.
+
+Numerical guard (DEV-005, review finding R-1): extreme but individually valid profile
+values (for example a huge `time_noise_sd`) can overflow `math.exp` or produce an infinite
+or zero capacity. The simulator then raises `SimulationNumericalError` naming the
+quantity. It never clamps, because clamping would silently change the model. The checks
+only read values: for every ordinary profile the arithmetic, the results and the random
+draws are unchanged. After this error the patient object must be discarded (the random
+generator has already advanced and a set may be half played).
 """
 
 import math
@@ -36,6 +44,34 @@ import numpy as np
 
 from backend.core.difficulty import ExerciseSettings
 from backend.simulation.profiles import PatientProfile
+
+
+class SimulationNumericalError(ArithmeticError):
+    """A simulator quantity became infinite, NaN, zero or overflowed.
+
+    Raised instead of returning silently wrong numbers. Discard the patient afterwards.
+    """
+
+
+def _exp(name: str, x: float) -> float:
+    """`math.exp(x)`, but an overflow is reported as `SimulationNumericalError`."""
+    try:
+        return math.exp(x)
+    except OverflowError as error:
+        raise SimulationNumericalError(f"{name}: exp({x!r}) overflows") from error
+
+
+def _check_finite(name: str, x: float) -> None:
+    """Raise `SimulationNumericalError` unless `x` is finite (not inf, not NaN)."""
+    if not math.isfinite(x):
+        raise SimulationNumericalError(f"{name} is not finite: {x!r}")
+
+
+def _check_finite_positive(name: str, x: float) -> None:
+    """Raise `SimulationNumericalError` unless `x` is finite and greater than zero."""
+    _check_finite(name, x)
+    if x <= 0.0:
+        raise SimulationNumericalError(f"{name} must be > 0, got {x!r}")
 
 
 @dataclass(frozen=True)
@@ -109,9 +145,13 @@ class SyntheticPatient:
         n = self._sessions_started
         delta = float(self._rng.standard_normal())  # delta_n ~ N(0, 1)
         # C_n = (A0 + g * n) * exp(sigma_day * delta_n): capacity of this session (> 0)
-        self._capacity = (p.reach_capacity_deg + p.improvement_per_session_deg * n) * math.exp(
-            p.session_variability_sd * delta
+        capacity = (p.reach_capacity_deg + p.improvement_per_session_deg * n) * _exp(
+            "session capacity factor", p.session_variability_sd * delta
         )
+        # Checked before any attribute is assigned. The draw above already advanced the
+        # random generator, so discard this patient if the check fails.
+        _check_finite_positive("session capacity C_n", capacity)
+        self._capacity = capacity
         self._fatigue = 0.0  # F = 0
         self._set_counter = 0
         self._sessions_started = n + 1
@@ -153,8 +193,10 @@ class SyntheticPatient:
             fatigue = self._fatigue  # F before this repetition
             # A_k = C_n * (1 - kappa * F): effective capacity (> 0 because kappa < 1)
             capacity = self._capacity * (1.0 - p.reach_loss_at_full_fatigue * fatigue)
+            _check_finite_positive("effective capacity A_k", capacity)
             # d_k = theta / A_k: relative demand (> 1 means beyond capacity)
             demand = theta / capacity
+            _check_finite("relative demand d_k", demand)
             # s_k = max(0, d_k - 1) + F: strain
             strain = max(0.0, demand - 1.0) + fatigue
             # p_k = min(1, lam * max(0, s_k - s_star)): quit probability before this repetition
@@ -166,14 +208,19 @@ class SyntheticPatient:
             aim = min(theta, capacity)
             # e_k = aim_k + sigma * (1 + nu * F) * z_e: reached angle
             reached = aim + p.precision_sd_deg * (1.0 + p.noise_increase_at_full_fatigue * fatigue) * z_error
+            _check_finite("reached angle e_k", reached)
             error = abs(reached - theta)  # err_k = |e_k - theta|
             hits += 1 if error <= tau else 0  # hit_k = [err_k <= tau]
             # q_k = clip(exp(-s_k) + sigma_q * z_q, 0, 1): movement-quality proxy
             quality = min(1.0, max(0.0, math.exp(-strain) + p.quality_noise_sd * z_quality))
             # t_k = T0 * max(1, d_k) * (1 + F) * exp(sigma_T * z_t): time of the repetition
             seconds = (
-                p.seconds_per_rep * max(1.0, demand) * (1.0 + fatigue) * math.exp(p.time_noise_sd * z_time)
+                p.seconds_per_rep
+                * max(1.0, demand)
+                * (1.0 + fatigue)
+                * _exp("repetition time factor", p.time_noise_sd * z_time)
             )
+            _check_finite("repetition time t_k", seconds)
             # F <- min(1, F + phi * d_k): fatigue grows with demand
             self._fatigue = min(1.0, fatigue + p.fatigue_per_rep * demand)
 
@@ -182,6 +229,9 @@ class SyntheticPatient:
             total_quality += quality
             total_time += seconds
 
+        _check_finite("sum of errors", total_error)
+        _check_finite("sum of qualities", total_quality)
+        _check_finite("completion time", total_time)
         completed = performed == required
         observation = SetObservation(
             required_repetitions=required,

@@ -100,6 +100,13 @@ requires them, and must depend on `core`/`rl` — never the other way round.
 - **Owner learning material** (`learning/`, Hebrew with English technical terms)
   must be updated after each significant milestone so the project owner can
   explain the implementation, architecture and decisions in the project defence.
+- **Development journal** (`learning/DEVELOPMENT_JOURNAL.md`) must gain an entry
+  after every significant development task: what existed before, the problem,
+  the design, files changed, why, alternatives, connections, data flow, how to
+  run it, tests, limitations, where work stopped and what comes next. Never
+  fabricate dates or rationales; mark unknown ones as unknown.
+- **Current state** (`learning/CURRENT_STATE.md`) must be updated at the end of
+  each task so a new session can resume from files alone.
 
 ## 8. Clinical safety limitations
 

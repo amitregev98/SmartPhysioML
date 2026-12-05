@@ -18,6 +18,10 @@ value.
 | A-7 | What is the source of alpha = 0.1 (not found in Tsiakas) and the epsilon schedule? | F-13, Q-15 |
 | A-8 | How should success metric IV ("90% of cases where a change is required") be operationalised in simulation? | Spec §4.9 IV, Q-10 |
 | A-9 | Which specification file is authoritative, and can the editorial issues be fixed (missing and uncited references, stale "Section 3.5", dangling sentence before Fig. 4)? | F-15, Q-14 |
+| A-10 | May EQ8's target_angle be implemented as an elevation level with a documented clock mapping (D1 in `EXERCISE_GEOMETRY.md`), keeping three dimensions? | Q-11, Q-17 |
+| A-11 | Would a direction plus radius state (B or C) be an acceptable deviation from EQ8, given 3 to 4 times more Q-table entries? | Q-19, D-033 |
+| A-12 | What is the expected measured angle in test 1, "the user reaches toward the number 3"? | Spec §4.10, Q-17 |
+| A-13 | Which reference may define "too easy gives r near 0" (Fig. 4): an effort signal, a target success band, or a difficulty level? Is it acceptable that the optimal-challenge term is OFF by default, given that without it the reward is highest at the easiest settings on the simulator? | Q-4, F-10, D-034 |
 
 ## Physiotherapist
 
@@ -32,3 +36,10 @@ value.
 | P-7 | Which observable signs distinguish "hard" from "too hard or painful"? Should fatigue reduce difficulty, pause, or neither? | F-8, Q-3 |
 | P-8 | How many sets per session, how much rest between sets, and what is the largest acceptable change within one session? | F-6, Q-13 |
 | P-9 | Which compensatory movements (for example trunk lean, shoulder hike) indicate poor movement quality? | F-9 |
+| P-10 | Clock centre and plane for the free-arm exercise; which arm or arms? | Q-17, Q-18 |
+| P-11 | Which clock positions are used per arm; are cross-body positions in scope? | Q-17 |
+| P-12 | Zone as an area: what size relative to arm length? | Q-19 |
+| P-13 | Is reaching further (a larger radius) a meaningful progression without a band? | F-18 |
+| P-14 | What counts as one completed repetition? | Q-20 |
+| P-15 | Is a higher elevation (for example 150 degrees) harder than 90 degrees, given that the arm's weight acts most at 90 degrees: range-of-motion demand versus load? | F-16, Q-11 |
+| P-16 | Which observable signs show effortful but controlled movement (versus effortless, or too hard), so a reward could tell "optimal" from "too easy"? | Q-4, F-10 |

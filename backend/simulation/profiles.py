@@ -168,3 +168,21 @@ def get_profile(name: str) -> PatientProfile:
 def all_profiles() -> tuple[PatientProfile, ...]:
     """Return the six profiles in `PROFILE_NAMES` order."""
     return tuple(get_profile(name) for name in PROFILE_NAMES)
+
+
+def profile_at_session(profile: PatientProfile, session_index: int) -> PatientProfile:
+    """Return the profile of a patient who is about to start session number `session_index`.
+
+    Only the session capacity depends on the session number n (docs/RESEARCH_NOTES.md,
+    section 6.1): C_n = (A0 + g n) exp(sigma_day delta_n). A fresh patient built from the
+    returned profile therefore plays its first session with the capacity that the original
+    patient has in session n. Used by the evaluation protocol (DEV-008) to test a frozen
+    policy on the patient it would face next. For g = 0 the profile is returned unchanged
+    in value. `session_index` must be an int >= 0 (bool is rejected).
+    """
+    if isinstance(session_index, bool) or not isinstance(session_index, int):
+        raise TypeError(f"session_index must be an int, got {session_index!r}")
+    if session_index < 0:
+        raise ValueError(f"session_index must be >= 0, got {session_index}")
+    grown = profile.reach_capacity_deg + profile.improvement_per_session_deg * session_index
+    return replace(profile, reach_capacity_deg=grown)

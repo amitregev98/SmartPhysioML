@@ -13,7 +13,9 @@ Inverse for an index i:
 Enumerating states in index order is the same as lexicographic order on (a, z, r).
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+
+import numpy as np
 
 from backend.core.actions import Action, ensure_action
 from backend.core.difficulty import DifficultyConfig, DifficultyState
@@ -40,6 +42,18 @@ def action_at(index: int) -> Action:
     if not 0 <= index < NUMBER_OF_ACTIONS:
         raise IndexError(f"action index {index} is outside 0..{NUMBER_OF_ACTIONS - 1}")
     return Action(index)
+
+
+def action_mask(actions: Iterable[Action]) -> np.ndarray:
+    """Boolean mask of length `NUMBER_OF_ACTIONS`: True at the index of every given action.
+
+    This is adapter code between the domain (`Action`) and the agent, which only knows
+    integer indices and boolean masks.
+    """
+    mask = np.zeros(NUMBER_OF_ACTIONS, dtype=bool)
+    for action in actions:
+        mask[action_index(action)] = True
+    return mask
 
 
 class StateSpace:

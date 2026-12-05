@@ -47,6 +47,18 @@ Status values:
 | D-030 | Episode timing, precedence (safety stop, patient quit, session completed, continue) and terminal/truncated semantics: safety stop = truncation, patient quit = terminal (Q-16) | Proposed | DEV-003 |
 | D-031 | Safety gate rules: an invalid proposal raises; a valid but not permitted proposal falls back to KEEP; every constraint must permit KEEP; misbehaving constraints fail closed | Proposed | DEV-003 |
 | D-032 | Synthetic patient simulator design (simulation-only): capacity-versus-demand model, exogenous improvement, latent state separate from observation, physical settings as input, fixed common-random-number draw order | Proposed | DEV-004 |
+| D-033 | Exercise geometry stays outside the RL engine: Model A (three dimensions, angular tolerance) remains the experimental baseline; the agent sees only a state index, permitted actions and a scalar reward; clock direction, radius, zone area and MediaPipe normalisation belong to a future geometry adapter that depends on `backend.core`; representations B and C are not adopted without advisor and physiotherapist approval; D1 is a documented interpretation only | Proposed | DEV-004B |
+| D-034 | Experimental reward in a new package `backend/reward/` that imports nothing from `backend`: EQ9 components with [SIM] weights and thresholds, validated observations (fail loudly, never clamp), missing data scores 0, patient quit carries the penalty and a safety stop none, optional optimal-challenge term OFF by default; plus a read-only numerical guard in the simulator (`SimulationNumericalError`) | Proposed | DEV-005 |
+| D-035 | Tabular Q-Learning agent in `backend/rl/q_learning.py` on integer state and action indices and boolean masks; the module imports only the standard library and NumPy; `backend.rl` must not import `backend.safety` or `backend.training` (the runner passes masks in) | Proposed | DEV-006 |
+| D-036 | New package `backend/training/` (the runner) that may import core, rl, safety, reward and simulation but no CV, web or storage library, and that no backend package imports | Proposed | DEV-006 |
+| D-037 | Learning targets: update on the EXECUTED action with the reward of the set it produced (proposed action logged; Q-6 open); selection and bootstrap over the same mask, safety-permitted by default (`VALID` experimental); terminal gives `y = r`, truncated bootstraps (D-030, Q-16 open) | Proposed | DEV-006 |
+| D-038 | Exploration and seeding: epsilon-greedy with a fixed draw order and random tie-break among maximisers; optional multiplicative epsilon schedule (Tsiakas reading, subtractive alternative noted); random streams from `SeedSequence(seed).spawn(3)` = (patient, exploration, planning) | Proposed | DEV-006 |
+| D-039 | Dyna-Q in `backend/rl/dyna_q.py` as a subclass of the Q-Learning agent overriding only `learn`; deterministic last-observation model as the baseline (Tsiakas Fig. 2) with an all-outcomes option; uniform sampling over observed pairs from the separate planning generator; the model stores (r, s', next mask, terminal, truncated); planning reuses the same TD rules; planning steps (0, 100, ...) are experimental settings | Proposed | DEV-007 |
+| D-040 | Evaluation protocol: training and evaluation are separate; a frozen greedy policy (no learn, no select_action, no decay, no plan) is evaluated on fresh synthetic patients, one `SyntheticPatient` and one keyed generator per evaluation session; the patient is evaluated at its next session index (`profile_at_session`); one seed key scheme; pairing is exact only for the first set | Proposed | DEV-008 |
+| D-041 | Comparison methods: fixed difficulty (start, easiest, hardest) and a closed-loop rule baseline (observation only, accuracy thresholds 0.9 and 0.6 reused from the [SIM] challenge band, fixed action orders), all going through the safety gate; thresholds and orders are [SIM]/[PROP], not clinical | Proposed | DEV-008 |
+| D-042 | Metrics and statistics: reward-independent primary measures (completion, accuracy, quality, equal-weight difficulty index D), discounted return under the training reward, replicate as the unit of analysis, percentile bootstrap CIs with keyed generators, pre-registered verdict rules (H1, H2, H2b, H3), descriptive only | Proposed | DEV-008 |
+| D-043 | Code placement: evaluation and baselines in `backend/training/` (`evaluation.py`, `baselines.py`), `profile_at_session` in `backend/simulation/profiles.py`, analysis, CLI and standard-library SVG in `experiments/`; no backend module imports `experiments` (tested) | Proposed | DEV-008 |
+| D-044 | The pre-registered experiment uses the safety gate with level bounds only (no extra constraint); the SIM level-range gate stays a non-default sensitivity option (`--safety level-range`) | Proposed | DEV-008 |
 
 > RES-002 notes (text only, statuses unchanged). **D-006:** the specification is
 > ambiguous about the decision step (per attempt, set or session); see
@@ -254,3 +266,212 @@ They are a working basis for simulation-only milestone code.
   difficulty level (rejected: encodes an "optimal" difficulty).
 - **Consequence:** all profile values are [SIM] and not clinical; evaluation stays
   model-based. Metric definitions remain [APPROVAL].
+- **Note (DEV-005, text only, status unchanged):** a numerical guard was added to the
+  simulator (`SimulationNumericalError`, review finding R-1). It only reads values; the
+  draw order and all results for ordinary profiles are unchanged (see D-034).
+
+## Rationale for proposals made in DEV-004B (Proposed)
+
+### D-033: Exercise geometry outside the RL engine
+- **Context:** the specification says each clock position "corresponds to a different shoulder
+  angle" but defines no mapping, plane, unit, centre, side or completion rule. Seven different
+  quantities hide behind that sentence (`EXERCISE_GEOMETRY.md` §2). The code models the zone as
+  an angular tolerance, and `backend.rl` contains no geometry but is structure-coupled to the three
+  dimensions of Model A.
+- **Decision:** Model A stays the experimental baseline. The agent sees only a state index,
+  permitted action indices, a scalar reward and terminal/truncated flags. Clock direction,
+  radius, zone area and MediaPipe normalisation belong to a future geometry adapter package that
+  depends on `backend.core`, never the reverse. The reward consumes unit-free observations.
+  Interpretation D1 (target angle as lateral-half elevation, h = (180 - theta)/30, zone as an
+  arc-equivalent disc at rho = 1) is documented as an interpretation, not a mapping.
+- **Alternatives:** (B) explicit direction plus radius: 180 states, 9 actions, 1620 Q entries,
+  needs a 2-D simulator and breaks the increase/decrease-difficulty action semantics for
+  direction; (C) direction as context and radius as difficulty: 36 or 180 states, replaces
+  target_angle, fits the band variant rather than the free-arm text; a generic N-dimensional
+  state space now: premature, no approved second model.
+- **Consequences:** no code change. B and C need advisor (A-10, A-11) and physiotherapist
+  (P-10..P-15) answers first. If B were adopted, `core.difficulty`, `core.actions`,
+  `core.transitions`, `rl.spaces`, `safety.constraints` and the simulator would change.
+
+## Rationale for proposals made in DEV-005 (Proposed)
+
+### D-034: Experimental reward package and simulator numerical guard
+- **Context:** EQ9 gives the reward components (accuracy, movement quality, time,
+  completion, quit penalty) but no definitions, weights or scales (Q-4). The DEV-004 review
+  (R-1) found that extreme valid profile values overflow or divide by zero in the simulator.
+- **Decision:** (1) a new package `backend/reward/` that imports nothing from `backend`, so
+  `backend.rl` stays free of metric semantics (Spec Fig. 2 puts reward computation in the
+  Performance Evaluation Module; D-033 keeps the agent at "state index, permitted actions,
+  scalar reward"). It reads only seven observable fields through a structural type and has its
+  own outcome enum; the mapping from `TransitionResult` is documented and tested. (2) All
+  weights and thresholds are [SIM] placeholders. (3) Observations are validated and bad data
+  raises; it is never clamped or coerced, because a reward computed from corrupted data would
+  silently corrupt the Q-table. (4) A missing measurement scores 0 and is named (a neutral fill
+  would reward doing nothing). (5) A patient quit carries the quit penalty, a safety stop does
+  none (D-030, Q-16), the session bonus only applies to a completed session. (6) An optional
+  optimal-challenge term exists but is OFF by default and EXPERIMENTAL. (7) The simulator
+  raises `SimulationNumericalError` for non-finite or overflowing quantities; the checks only
+  read values, so ordinary results are byte-identical (pinned SHA-256 digest).
+- **Alternatives rejected:** `backend/rl/reward.py` (observation semantics inside the learning
+  engine); clamping instead of raising; a neutral fill for missing data; a constant per-step
+  offset (a negative offset makes a patient quit an escape route, as in D-030); multiplicative
+  gating by the challenge score (an accurate set would score about 0); clamping inside the
+  simulator (changes the model silently); stricter profile validation (could break the
+  reviewer's tests that construct extreme profiles).
+- **Consequences:** on the simulator the default reward is highest at the easiest settings
+  (measured, `RESEARCH_NOTES.md` §8.4), the Spec §4.8 III risk made concrete; "too easy gives
+  r near 0" is not implemented because it needs an approved reference (A-13, P-16). Results of
+  later learning tasks must be read together with this, ideally with both configurations
+  reported side by side (RD-1). Reversible: one package and one guard.
+
+## Rationale for proposals made in DEV-006 (Proposed)
+
+### D-035: Tabular agent on indices and masks, without a dependency on the safety layer
+- **Context:** the specification requires tabular Q-Learning (EQ1) and ε-greedy exploration.
+  D-033 says the agent sees only a state index, the permitted actions and a scalar reward.
+- **Decision:** `backend/rl/q_learning.py` holds `EpsilonSchedule`, `QLearningConfig`,
+  `QLearningAgent` and `spec_example_config`. It works on integers and boolean masks, imports
+  only the standard library and NumPy, and does not import `backend.core` or `backend.safety`.
+  The runner builds the masks. The boundary tests forbid `backend.safety` and
+  `backend.training` in `backend.rl` and check the allow-list of the module.
+- **Alternatives rejected:** the agent calling the gate itself (the agent could then bypass
+  or second-guess the final say of the safety layer, and the two packages would depend on each
+  other); a generic RL library (CLAUDE.md §3, D-003).
+- **Consequences:** the agent is testable with a 3-state toy MDP (the hand example); DEV-007
+  can subclass it. The mask is the only channel through which safety reaches the agent.
+  Reversible: one module.
+
+### D-036: A separate `backend.training` package for the runner
+- **Context:** something must wire configuration, state, gate, transition, patient, reward
+  and agent. `backend.rl` may not import the simulator, the reward or the safety layer.
+- **Decision:** a new package `backend/training/` (module `runner.py`) that may import core,
+  rl, safety, reward and simulation, but no CV, web or storage library, and that no backend
+  package imports (boundary tests).
+- **Alternatives rejected:** the loop inside `experiments/` (not importable by tests and by
+  DEV-008); the loop inside `backend.rl` (would need forbidden imports).
+- **Consequences:** a single place knows every package. Reversible: one package.
+
+### D-037: What is learned from, and over which actions
+- **Context:** Q-6 (learn from the proposed or the executed action) and Q-16 (safety stop as
+  terminal or truncated) are open; Model A needs `s' = f(s, a)` to be deterministic.
+- **Decision:** (1) the update uses the executed action and the reward of the set it produced;
+  the proposed action and the override reasons are logged in `StepRecord`. (2) Selection and
+  the max over `a'` use the same mask, by default the actions the gate permits in that state
+  (`MaskMode.PERMITTED`); `MaskMode.VALID` is experimental. (3) Terminal (completed, quit)
+  gives `y = r`; truncated (safety stop) gives `y = r + gamma * max Q(s', .)`. Q-6 and Q-16
+  stay Open.
+- **Alternatives:** learn from the proposed action (credits the agent for an action that did
+  not happen; the next state would not be `f(s, a_proposed)`); bootstrap over valid actions
+  (reads entries of actions the gate replaces by KEEP; those entries are never updated and
+  keep Q0, "phantom values"); truncation as terminal (a zero-valued escape from negative
+  rewards, see D-030).
+- **Consequences:** in `PERMITTED` mode the gate never overrides, so overrides are zero
+  by construction; the gate still reviews every proposal (defence in depth). The permitted set
+  may depend on the context (set count), which is not in the state: a mild non-stationarity
+  (the SIM level-range constraint is state-only). The non-Markov termination of §6 R-1 stays.
+  Both questions go to the advisor (A-5). Reversible: a mode and a flag.
+
+### D-038: Exploration and seeding
+- **Context:** the specification names ε-greedy but no schedule; Tsiakas (2015, §6) uses
+  ε = 0.9 decreased by 0.01% after each successful session. Dyna-Q (DEV-007) must be able to
+  reproduce the same selection draws.
+- **Decision:** a fixed draw order (one uniform draw always; a second draw only for exploring
+  or for a tie), random tie-break among maximisers, `ε_k = max(ε_min, ε0 d^k)` computed from
+  the number of decays k, "decrease by 0.01%" read as `d = 0.9999` [EVID, interpreted] with the
+  subtractive reading noted. Streams come from `SeedSequence(seed).spawn(3)`: patient,
+  exploration, planning.
+- **Alternatives rejected:** lowest-index tie-break (biases toward KEEP while Q is all zero);
+  one shared generator (a planning draw would change the patient's random numbers); global
+  `numpy.random` state.
+- **Consequences:** same seed, same run; two agents with the same seed see the same patient
+  draws only until their actions differ (DEV-004 review R-2), so DEV-008 must not claim
+  pathwise pairing. The schedule values are experimental, not approved.
+
+## Rationale for the proposal made in DEV-007 (Proposed)
+
+### D-039: Dyna-Q as a subclass with a last-observation baseline model
+- **Context:** the specification (section 3.3, 4.5, FR6) requires planning on previous
+  experience; Tsiakas (2015) samples only visited pairs, uses N = 100 and a deterministic model
+  (Fig. 2, cited via MDP_DESIGN §13). Under Model A the next state is deterministic, so the model
+  error is in the reward and the terminal flag.
+- **Decision:** `DynaQAgent(QLearningAgent)` overrides only `learn` (direct update, model update,
+  planning). Baseline model: last observation. Option: all outcomes (empirical distribution, a
+  standard extension with no source in `references/`). Planning draws a pair uniformly from the
+  observed pairs with `planning_rng.integers`, then, for all outcomes, an outcome index. Stored:
+  reward, next state, a read-only copy of the next mask (None if terminal), terminal, truncated.
+  n = 100 is an experimental value, not an optimum.
+- **Alternatives rejected:** composition (duplicates the agent API for the runner); sampling a
+  state then an action as in Sutton and Barto (Tsiakas wording is pair-based; difference
+  documented); model forgetting, Dyna-Q+ and prioritized sweeping (out of scope).
+- **Consequences:** n = 0 equals Q-Learning exactly (tested at agent and runner level); with
+  n > 0 the effective step size on revisited pairs grows, `(1 - alpha)^k` (RESEARCH_NOTES §10.3),
+  and the non-Markov terminal flag can be replayed (§10.4). Dyna-Q may learn worse than
+  Q-Learning here; that is a legitimate DEV-008 result. Reversible: a model kind and a count.
+
+## Rationale for the proposals made in DEV-008 (all Proposed)
+
+All five decisions are routine, reversible engineering choices under the milestone 2 authorization
+(gate A delegated to the Orchestrator). None is a clinical value. The experiment itself is
+documented in `EXPERIMENTS.md`; its hypotheses and rules were fixed before the first run.
+
+### D-040: Frozen-policy evaluation with keyed per-session generators
+- **Context:** during training epsilon stays near 0.9 (RESEARCH_NOTES §9.5), so behaviour is mostly
+  random and the training reward says little about the learned policy. The simulator pairs two
+  patients exactly only for the first set (DEV-004 review R-2).
+- **Decision:** after each training chunk the greedy policy is frozen and played on fresh
+  `SyntheticPatient` objects, one per evaluation session, each with its own generator from
+  `SeedSequence(master, spawn_key=(family, profile, replicate, session))`. Evaluation only calls
+  `greedy_action` (deterministic). The evaluated patient is the one that would start session n
+  (`profile_at_session`), n = c at a checkpoint after c sessions and n = E at the end.
+- **Alternatives rejected:** evaluating on the training patient (it changes the training stream and
+  its state); a fixed benchmark patient at n = 0 (would test `gradually_improving` policies on a
+  patient they rarely trained on); per-set generators (needs a simulator API change, deferred).
+- **Consequences:** every method of a replicate meets the same patient-days; set 1 is exactly paired,
+  later sets are not (stated in every output). The `gradually_improving` capacity grows without bound
+  (a simulator limitation, RESEARCH_NOTES §6.5). Reversible.
+
+### D-041: Fixed and rule-based baselines
+- **Context:** the task asks for fixed difficulty and a simple rule baseline (MDP_DESIGN Q-10: baselines
+  open). A runner decision only exists after a completed set, so the rule must work on accuracy.
+- **Decision:** `fixed_start`, `fixed_easiest`, `fixed_hardest` always propose KEEP. `rule_based` reads
+  the last accuracy A: harder if A >= 0.9, easier if A < 0.6, otherwise KEEP, trying fixed action orders
+  and falling back to KEEP when blocked. The band reuses the [SIM] band of the challenge reward term, so
+  no new number is introduced. All proposals go through the safety gate.
+- **Alternatives rejected:** a rule on completion (always 1 at a decision); thresholds tuned on results
+  (forbidden, AC-15).
+- **Consequences:** the rule targets the same band as the challenge term (stated in the caveats). The
+  thresholds are not a clinical success target. Reversible (a configuration object).
+
+### D-042: Metrics, statistics and verdict rules
+- **Context:** high reward is not evidence of benefit, and the default reward favours easy settings
+  (RESEARCH_NOTES §8.4).
+- **Decision:** primary measures are reward-independent (completion, quit, accuracy, quality, and an
+  equal-weight difficulty index D in [0, 1], descriptive). The discounted return (gamma = 0.9) under the
+  training reward is secondary (Tsiakas evaluated discounted reward). The unit of analysis is the
+  replicate; CIs are percentile bootstraps with generators keyed by indices into fixed lists; verdicts
+  are `CI > 0`, `CI < 0` or inconclusive, with a majority rule over profiles; H3 is judged on
+  (completion, D).
+- **Alternatives rejected:** judging H3 on accuracy and quality (they fall mechanically with difficulty on
+  this simulator and would double-count the easy direction); multiple-comparison corrections (descriptive
+  verdicts instead, stated).
+- **Consequences:** D has no clinical meaning; verdicts are descriptive with 10 replicates. Reversible.
+
+### D-043: Placement
+- **Decision:** `backend/training/evaluation.py` and `baselines.py` (they need core, rl, safety, reward and
+  simulation, allowed by D-036); `profile_at_session` next to the capacity formula in
+  `backend/simulation/profiles.py` (no behaviour change; the pinned digest test passes); analysis, CLI and
+  SVG in `experiments/`, where `svg_plot.py` imports only the standard library. A boundary test checks that
+  no backend module imports `experiments`.
+- **Alternatives rejected:** analysis inside `backend` (it is experiment code, not production logic); a
+  plotting dependency (matplotlib is not installed and not needed).
+- **Consequences:** none for `backend.rl`. Reversible.
+
+### D-044: Gate for the pre-registered run
+- **Decision:** `SafetyGate(difficulty)` with level bounds only. The SIM level-range constraint
+  (0,1,0)-(3,2,2) is an arbitrary demo range that would exclude the hardest reference state and truncate the
+  easy end of the zone and repetition axes, hiding exactly the drift H2 asks about. With `MaskMode.PERMITTED`
+  overrides are 0 by construction under either gate; the gate still reviews every proposal.
+- **Alternatives rejected:** the level-range gate as a pre-registered condition (kept as `--safety
+  level-range`, a non-default sensitivity option outside the pre-registered analysis).
+- **Consequences:** results describe an experiment without any extra safety constraint; no safety claim is
+  made. Reversible.
