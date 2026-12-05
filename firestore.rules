@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// SmartPhysio – Firestore security rules
+// • Every user reads and writes only their own profile and sessions.
+// • A physiotherapist can READ the profile and sessions of patients
+//   whose therapistId is her user id (they connected with her code). Read-only.
+// • Patient codes: anyone signed in can look up one code by its exact value,
+//   nobody can list all codes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isPhysioOf(uid) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(uid)).data.therapistId == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isMe(uid) || (signedIn() && resource.data.therapistId == request.auth.uid);
+      allow create: if isMe(uid) && request.resource.data.role in ['patient', 'physio'];
+      allow update: if isMe(uid) && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+
+      match /sessions/{sessionId} {
+        allow read: if isMe(uid) || isPhysioOf(uid);
+        allow create: if isMe(uid);
+        allow update, delete: if false;
+      }
+    }
+
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.therapistId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

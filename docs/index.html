@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SmartPhysio</title>
+
+  <!-- הגדרות "אפליקציה" (PWA): "הוספה למסך הבית" ופתיחה במסך מלא -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0B2A5B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- =============== LOG IN =============== -->
+  <section id="screen-login" class="screen light" hidden>
+    <div class="scroll">
+      <header class="brand">
+        <img src="img/logo.png" alt="SmartPhysio logo" class="brand-logo" />
+        <div class="wordmark">Smart<span>Physio</span></div>
+        <div class="muted">Adaptive shoulder rehabilitation</div>
+      </header>
+      <form id="login-form" class="card" novalidate>
+        <h2 class="card-title big-title">Welcome back</h2>
+        <label class="input-label">Email<input id="login-email" type="email" placeholder="you@example.com" autocomplete="email" required/></label>
+        <label class="input-label">Password<input id="login-password" type="password" placeholder="Your password" autocomplete="current-password" required/></label>
+        <button type="button" class="link-btn right" id="btn-forgot">Forgot password?</button>
+        <p class="form-error" id="login-error" role="alert"></p>
+        <button type="submit" class="btn primary">Log in</button>
+      </form>
+      <div class="grow"></div>
+      <p class="center">New to SmartPhysio? <button class="link-btn" data-go="signup">Create account</button></p>
+      <p class="fineprint">Physiotherapists sign up here too.</p>
+    </div>
+  </section>
+
+  <!-- =============== SIGN UP =============== -->
+  <section id="screen-signup" class="screen light" hidden>
+    <div class="scroll">
+      <div class="head-row">
+        <button class="icon-btn soft" data-go="login" aria-label="Back to log in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <h1 class="h1">Create account</h1>
+      </div>
+      <div class="field">
+        <div class="label">I am a…</div>
+        <div class="role-cards" role="radiogroup" aria-label="Account type">
+          <button type="button" class="role-card on" data-role="patient" role="radio" aria-checked="true">
+            <span class="role-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
+            <b>Patient</b><span>Do my exercises and track my progress</span></button>
+          <button type="button" class="role-card" data-role="physio" role="radio" aria-checked="false">
+            <span class="role-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></span>
+            <b>Physiotherapist</b><span>Follow my patients’ progress</span></button>
+        </div>
+      </div>
+      <form id="signup-form" class="form-col" novalidate>
+        <label class="input-label">Full name<input id="su-name" type="text" placeholder="Your name" autocomplete="name" required/></label>
+        <label class="input-label">Email<input id="su-email" type="email" placeholder="you@example.com" autocomplete="email" required/></label>
+        <label class="input-label">Password<input id="su-password" type="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required/></label>
+        <p class="form-error" id="signup-error" role="alert"></p>
+        <div class="grow"></div>
+        <button type="submit" class="btn primary">Create account</button>
+      </form>
+      <p class="center">Already have an account? <button class="link-btn" data-go="login">Log in</button></p>
+    </div>
+  </section>
+
+  <!-- =============== PATIENT SETUP =============== -->
+  <section id="screen-setup" class="screen light" hidden>
+    <div class="scroll">
+      <div><div class="eyebrow dark">Almost done</div><h1 class="h1">Set up your rehab</h1></div>
+      <div class="field">
+        <h2 class="card-title">Which arm needs rehab?</h2>
+        <div class="choice3" role="radiogroup" aria-label="Arm in rehab">
+          <button type="button" data-setup-arm="right" role="radio" aria-checked="false">Right</button>
+          <button type="button" data-setup-arm="left" role="radio" aria-checked="false">Left</button>
+          <button type="button" data-setup-arm="both" role="radio" aria-checked="true" class="on">Both</button>
+        </div>
+        <p class="muted small">Each arm gets its own level, and the app adapts to each arm separately.</p>
+      </div>
+      <div class="card">
+        <div class="row-between"><h2 class="card-title">Physiotherapist</h2><span class="chip navy">Optional</span></div>
+        <p class="muted small">Got a code from your physiotherapist? Enter it to share your progress with her.</p>
+        <label class="input-label">Physiotherapist code<input id="setup-code" type="text" placeholder="e.g. K7P-2QX" autocapitalize="characters" autocomplete="off"/></label>
+        <p class="muted tiny">You can add or remove this anytime in Settings.</p>
+      </div>
+      <p class="form-error" id="setup-error" role="alert"></p>
+      <div class="grow"></div>
+      <button class="btn primary" id="btn-setup-done">Continue</button>
+      <button class="link-btn center" id="btn-setup-skip">Skip, I don’t have a physiotherapist</button>
+    </div>
+  </section>
+
+  <!-- =============== 1. HOME =============== -->
+  <section id="screen-home" class="screen light" hidden>
+    <div class="scroll">
+      <header class="greet">
+        <img src="img/logo.png" alt="SmartPhysio logo" class="greet-logo" />
+        <div><div class="muted small" id="home-hello">Hello</div><h1 class="h1" id="home-name">Hi</h1></div>
+      </header>
+      <div class="card">
+        <div class="row-between">
+          <h2 class="card-title">Clock exercise</h2>
+          <span class="chip teal">~10 min</span>
+        </div>
+        <ul class="steps">
+          <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="12" rx="1.5"/><path d="M12 14v3M12 17l-6 5M12 17l6 5M12 17v5"/></svg></span>Place your phone on a tripod at chest height</li>
+          <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M12 15l-3 6M12 15l3 6"/></svg></span>Step back until your upper body fits the frame</li>
+          <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Reach your hand to each number on the clock</li>
+        </ul>
+      </div>
+      <div class="field">
+        <h2 class="card-title">Which arm today?</h2>
+        <div class="arm-cards" id="arm-cards" role="radiogroup" aria-label="Training arm"></div>
+      </div>
+      <div class="grow"></div>
+      <button id="btn-start" class="btn primary"><span id="btn-start-label">Start session</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <p id="start-status" class="status" role="status"></p>
+      <p class="fineprint">Video stays on your phone. Only your results are saved.</p>
+    </div>
+    <nav class="tabbar patient-tabs" style="grid-template-columns: repeat(3, 1fr)" aria-label="Main"><button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button><button class="tab" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>Progress</button><button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button></nav>
+  </section>
+
+  <!-- =============== 2+3. CAMERA: calibration + exercise =============== -->
+  <section id="screen-camera" class="screen dark" hidden>
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="canvas"></canvas>
+
+    <div class="cam-top">
+      <button id="btn-exit" class="icon-btn" aria-label="Exit session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="cam-title">
+        <div class="eyebrow" id="cam-eyebrow">Step 1 of 2</div>
+        <div class="title" id="cam-title">Calibration</div>
+      </div>
+      <div class="grow"></div>
+      <span class="pill" id="cam-level" hidden>Level 2</span>
+      <button id="btn-mute" class="icon-btn" aria-label="Mute voice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="mute-waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    </div>
+    <div class="set-bars" id="set-bars" hidden></div>
+    <div class="warning" id="cam-warning"></div>
+
+    <!-- countdown 3-2-1 -->
+    <div class="countdown" id="countdown" hidden><div class="num" id="countdown-num">3</div><div>Get ready</div></div>
+
+    <!-- calibration card -->
+    <div class="sheet" id="calib-sheet">
+      <div class="sheet-head">
+        <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="Calibration progress">
+          <circle cx="32" cy="32" r="27" class="ring-bg"/>
+          <circle cx="32" cy="32" r="27" class="ring-fg" id="calib-ring" stroke-dasharray="169.6" stroke-dashoffset="169.6"/>
+          <text x="32" y="37" id="calib-pct">0%</text>
+        </svg>
+        <div>
+          <div class="sheet-title" id="calib-title">Hold still</div>
+          <div class="muted small" id="calib-sub">Stand in view with your arm relaxed at your side.</div>
+        </div>
+      </div>
+      <ul class="checks">
+        <li id="chk-view"><span class="dot"></span>Upper body in view</li>
+        <li id="chk-arm"><span class="dot"></span>Arm relaxed at your side</li>
+        <li id="chk-len"><span class="dot"></span>Arm length measured</li>
+      </ul>
+      <div class="voice-line teal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="voice-text"></span></div>
+    </div>
+
+    <!-- exercise panel -->
+    <div class="ex-panel" id="ex-panel" hidden>
+      <div class="voice-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="voice-text"></span></div>
+      <div class="prompt" id="ex-prompt">Reach to 3</div>
+      <div class="ex-stats">
+        <div><div class="k">Reps</div><div class="v"><span id="ex-reps">0</span><small> / <span id="ex-reps-total">5</span></small></div></div>
+        <div class="right"><div class="k">Angle · target <span id="ex-goal">90°</span></div><div class="v" id="ex-angle">0°</div></div>
+      </div>
+      <div class="latency">Processing <span id="ex-latency">–</span></div>
+    </div>
+  </section>
+
+  <!-- =============== 4. REST =============== -->
+  <section id="screen-rest" class="screen navy" hidden>
+    <div class="scroll">
+      <div class="row-between">
+        <div>
+          <div class="eyebrow" id="rest-eyebrow">Set 1 of 5 complete</div>
+          <div class="title">Rest</div>
+        </div>
+        <button id="btn-skip" class="ghost-btn">Skip rest</button>
+      </div>
+      <div class="rest-timer">
+        <svg viewBox="0 0 180 180" class="big-ring" role="img" aria-label="Rest timer">
+          <circle cx="90" cy="90" r="78" class="ring-bg"/>
+          <circle cx="90" cy="90" r="78" class="ring-fg" id="rest-ring" stroke-dasharray="490.1" stroke-dashoffset="0"/>
+          <text x="90" y="98" class="t-big" id="rest-clock">0:30</text>
+          <text x="90" y="124" class="t-small" id="rest-next">until set 2</text>
+        </svg>
+        <div class="chips center">
+          <span class="chip on-navy-green" id="rest-success">–</span>
+          <span class="chip on-navy" id="rest-time">–</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="adapt-head">
+          <span class="step-icon teal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>
+          <div><div class="card-title">Next set, adapted for you</div><div class="muted small">Chosen by the adaptation agent</div></div>
+        </div>
+        <div class="adapt-rows" id="adapt-rows"></div>
+        <p class="muted small" id="adapt-reason"></p>
+      </div>
+      <div class="grow"></div>
+      <div class="voice-line light"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="voice-text"></span></div>
+      <button id="btn-finish" class="btn outline-light">Finish session</button>
+    </div>
+  </section>
+
+  <!-- =============== 5. SUMMARY =============== -->
+  <section id="screen-summary" class="screen light" hidden>
+    <div class="scroll">
+      <header class="sum-head">
+        <img src="img/logo.png" alt="" class="sum-logo" />
+        <div>
+          <h1 class="h1">Session complete</h1>
+          <div class="muted small" id="sum-meta">–</div>
+        </div>
+      </header>
+      <div class="hero-card">
+        <svg viewBox="0 0 92 92" class="hero-ring" role="img" id="sum-ring-label" aria-label="Success rate">
+          <circle cx="46" cy="46" r="38" class="ring-bg"/>
+          <circle cx="46" cy="46" r="38" class="ring-fg" id="sum-ring" stroke-dasharray="238.8" stroke-dashoffset="238.8"/>
+          <text x="46" y="53" id="sum-pct">0%</text>
+        </svg>
+        <div>
+          <div class="hero-title" id="sum-title">–</div>
+          <div class="hero-sub" id="sum-sub">–</div>
+        </div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><div class="k">Reps</div><div class="v" id="sum-reps">–</div></div>
+        <div class="tile"><div class="k">Avg reach</div><div class="v" id="sum-time">–</div></div>
+        <div class="tile"><div class="k">Max angle</div><div class="v" id="sum-angle">–</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Success rate by set</div>
+        <div class="bars" id="sum-bars"></div>
+      </div>
+      <div class="note-card">
+        <span class="step-icon solid-teal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7"/><path d="M14 8h6v6"/></svg></span>
+        <div><div class="note-title">Next session adapts to you</div><div class="note-text" id="sum-next">–</div></div>
+      </div>
+      <div class="grow"></div>
+      <div class="two-btns">
+        <button class="btn soft" data-tab="progress">View progress</button>
+        <button class="btn primary" data-tab="home">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =============== 6. PROGRESS =============== -->
+  <section id="screen-progress" class="screen light" hidden>
+    <div class="scroll">
+      <div class="row-between">
+        <div><h1 class="h1">Progress</h1><div class="muted small">Clock exercise</div></div>
+        <button class="icon-btn soft" id="btn-share-top" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+      </div>
+      <div class="segmented" id="prog-arms" role="group" aria-label="Arm"></div>
+      <div class="prog-body" id="prog-body"></div>
+      <button class="btn primary" id="btn-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share</button>
+      <button class="link-btn center" id="btn-sample">Add sample history (for demos)</button>
+    </div>
+    <nav class="tabbar patient-tabs" style="grid-template-columns: repeat(3, 1fr)" aria-label="Main"><button class="tab" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button><button class="tab on" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>Progress</button><button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button></nav>
+  </section>
+
+  <!-- =============== SETTINGS (patient + physio) =============== -->
+  <section id="screen-settings" class="screen light" hidden>
+    <div class="scroll">
+      <h1 class="h1">Settings</h1>
+      <div class="card profile">
+        <div class="avatar" id="set-avatar">?</div>
+        <div><div class="card-title" id="set-name">–</div><div class="muted small" id="set-email">–</div></div>
+      </div>
+
+      <div class="card switches" data-only="patient">
+        <h2 class="card-title">Arms in rehab</h2>
+        <div class="sw-row"><div><div>Right arm</div><div class="muted tiny" id="sw-right-sub"></div></div><button class="switch" role="switch" id="sw-right" aria-label="Right arm in rehab"><span></span></button></div>
+        <div class="sw-row"><div><div>Left arm</div><div class="muted tiny" id="sw-left-sub"></div></div><button class="switch" role="switch" id="sw-left" aria-label="Left arm in rehab"><span></span></button></div>
+      </div>
+
+      <div class="card" data-only="patient">
+        <h2 class="card-title">Physiotherapist</h2>
+        <div id="phys-connected" hidden>
+          <div class="phys-row"><div class="avatar teal" id="phys-avatar">?</div>
+            <div><div class="strong" id="phys-name">–</div><div class="ok-text">Connected · can see your progress</div></div></div>
+          <button class="btn danger-soft" id="btn-disconnect">Disconnect</button>
+        </div>
+        <div id="phys-none" hidden>
+          <p class="muted small">Not connected. Enter a code from your physiotherapist to share your progress with her.</p>
+          <div class="code-row"><label class="input-label">Physiotherapist code<input id="set-code" type="text" placeholder="e.g. K7P-2QX" autocapitalize="characters" autocomplete="off"/></label><button class="btn primary small" id="btn-connect">Connect</button></div>
+        </div>
+        <p class="form-error" id="code-error" role="alert"></p>
+      </div>
+
+      <div class="card code-card" data-only="physio">
+        <div class="muted small">Your patient code</div>
+        <div class="code-big" id="set-my-code">–</div>
+        <p class="muted small">Patients enter this code in the app to share their progress with you.</p>
+      </div>
+
+      <div class="card switches">
+        <div class="sw-row first"><div><div>Voice guidance</div><div class="muted tiny">Spoken instructions during exercise</div></div><button class="switch on" role="switch" id="sw-voice" aria-checked="true" aria-label="Voice guidance"><span></span></button></div>
+      </div>
+      <div class="grow"></div>
+      <button class="btn soft" id="btn-logout">Log out</button>
+    </div>
+    <nav class="tabbar patient-tabs" data-only="patient" style="grid-template-columns: repeat(3, 1fr)" aria-label="Main"><button class="tab" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button><button class="tab" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>Progress</button><button class="tab on" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button></nav>
+    <nav class="tabbar physio-tabs" data-only="physio" style="grid-template-columns: repeat(2, 1fr)" aria-label="Main"><button class="tab" data-tab="patients"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2.2.6 3.5 2.4 3.5 5.2"/></svg>Patients</button><button class="tab on" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button></nav>
+  </section>
+
+  <!-- =============== PHYSIO: PATIENTS =============== -->
+  <section id="screen-patients" class="screen light" hidden>
+    <div class="scroll">
+      <header class="greet">
+        <img src="img/logo.png" alt="" class="greet-logo small" />
+        <div><div class="muted small" id="pt-me">Physiotherapist</div><h1 class="h1">Your patients</h1></div>
+      </header>
+      <div class="code-banner">
+        <div class="grow"><div class="eyebrow">Your patient code</div><div class="code-big light" id="pt-code">–</div><div class="tiny light-muted">Patients enter it to connect to you</div></div>
+        <button class="icon-btn" id="btn-copy-code" aria-label="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
+        <button class="icon-btn" id="btn-share-code" aria-label="Share code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+      </div>
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="pt-search" placeholder="Search patients" aria-label="Search patients" /></label>
+      <div class="row-between"><h2 class="card-title" id="pt-count">Patients</h2><span class="muted tiny">Last 7 days</span></div>
+      <div class="pt-list" id="pt-list"></div>
+    </div>
+    <nav class="tabbar physio-tabs" style="grid-template-columns: repeat(2, 1fr)" aria-label="Main"><button class="tab on" data-tab="patients"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2.2.6 3.5 2.4 3.5 5.2"/></svg>Patients</button><button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button></nav>
+  </section>
+
+  <!-- =============== PHYSIO: PATIENT DETAIL =============== -->
+  <section id="screen-patient" class="screen light" hidden>
+    <div class="scroll">
+      <div class="head-row">
+        <button class="icon-btn soft" data-tab="patients" aria-label="Back to patients"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="avatar" id="pd-avatar">?</div>
+        <div><h1 class="h1 smaller" id="pd-name">–</h1><div class="muted small" id="pd-meta">–</div></div>
+      </div>
+      <div class="segmented" id="pd-arms" role="group" aria-label="Arm"></div>
+      <div class="card" id="pd-level"></div>
+      <div class="prog-body" id="pd-body"></div>
+      <p class="fineprint">Read-only view</p>
+    </div>
+  </section>
+
+  <div id="loading" class="loading" hidden><div class="spinner"></div><div id="loading-text">Loading…</div></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
