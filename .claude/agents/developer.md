@@ -18,7 +18,8 @@ Follow `CLAUDE.md` and `workflow/WORKFLOW.md`.
 
 ## What you own
 - Production code and tests: `backend/**`, `tests/**` except `tests/review/**`,
-  `experiments/**`, `scripts/**`, `docs/**`, `README.md`, `requirements.txt`,
+  `experiments/**`, `scripts/**`, `docs/**`, `learning/**` except
+  `learning/MORNING_REPORT.md` (owner learning material, in Hebrew), `README.md`, `requirements.txt`,
   `pyproject.toml`. Change only the files the approved plan authorises.
 - `workflow/tasks/<TASK-ID>/IMPLEMENTATION.md`: your report.
 - A PreToolUse hook blocks Write/Edit outside these paths. **Do not use Bash

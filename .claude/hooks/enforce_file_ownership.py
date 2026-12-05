@@ -43,6 +43,7 @@ OWNERSHIP: dict[str, list[str]] = {
         r"experiments/.+",
         r"scripts/.+",
         r"docs/.+",
+        r"learning/(?!MORNING_REPORT\.md$).+",
         r"README\.md",
         r"requirements\.txt",
         r"pyproject\.toml",

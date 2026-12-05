@@ -97,6 +97,9 @@ requires them, and must depend on `core`/`rl` — never the other way round.
   - `DECISIONS.md` — decision log (Approved / Preliminary / Proposed / Rejected).
 - **Explain significant engineering decisions** (context, alternatives, rationale)
   in `docs/DECISIONS.md`.
+- **Owner learning material** (`learning/`, Hebrew with English technical terms)
+  must be updated after each significant milestone so the project owner can
+  explain the implementation, architecture and decisions in the project defence.
 
 ## 8. Clinical safety limitations
 
@@ -129,9 +132,9 @@ It delegates real work with the Agent tool to three subagents in
 | Agent | Role | Writes only |
 |-------|------|-------------|
 | `planner` | Requirements, risks, plan, acceptance criteria, handoff prompts. No shell. | `workflow/tasks/<ID>/PLAN.md` |
-| `developer` | Implements the approved scope, writes tests, runs them | `backend/**`, `tests/**` (not `tests/review/`), `experiments/**`, `scripts/**`, `docs/**`, `README.md`, `requirements.txt`, `pyproject.toml`, `workflow/tasks/<ID>/IMPLEMENTATION.md` |
+| `developer` | Implements the approved scope, writes tests, runs them | `backend/**`, `tests/**` (not `tests/review/`), `experiments/**`, `scripts/**`, `docs/**`, `learning/**` (not `learning/MORNING_REPORT.md`), `README.md`, `requirements.txt`, `pyproject.toml`, `workflow/tasks/<ID>/IMPLEMENTATION.md` |
 | `reviewer` | Independent verification, independent tests, verdict `APPROVED` / `CHANGES_REQUIRED` / `BLOCKED` | `tests/review/**`, `workflow/tasks/<ID>/REVIEW.md` |
-| Orchestrator | Status, task records, approvals | `workflow/STATUS.md`, `workflow/TASKS.md`, `workflow/tasks/<ID>/TASK.md`, `workflow/WORKFLOW.md`, `workflow/templates/**`, `CLAUDE.md`, `.claude/**`, approval status in `docs/DECISIONS.md`, `references/extracted/**` |
+| Orchestrator | Status, task records, approvals | `workflow/STATUS.md`, `workflow/TASKS.md`, `workflow/tasks/<ID>/TASK.md`, `workflow/WORKFLOW.md`, `workflow/templates/**`, `CLAUDE.md`, `.claude/**`, approval status in `docs/DECISIONS.md`, `references/extracted/**`, `learning/MORNING_REPORT.md` |
 
 - **Loop:** plan → approval gate → implement → review → up to 3 correction
   cycles → stop if still unresolved → update status → consolidated report.

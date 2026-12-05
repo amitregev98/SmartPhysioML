@@ -79,6 +79,14 @@ Kept to a minimum on purpose:
 MediaPipe, OpenCV, web frameworks and databases will be added only in the
 stages that need them.
 
+### Simulation demo
+
+Simulation-only demonstration (no learning agent, not clinical, not a medical device):
+
+```
+.venv\Scripts\python.exe -m experiments.demo_simulation --seed 2026
+```
+
 ### Documentation
 
 - [docs/MDP_DESIGN.md](docs/MDP_DESIGN.md): preliminary MDP model and open questions

@@ -12,6 +12,7 @@ BACKEND_MODULES = [
     "backend",
     "backend.core",
     "backend.rl",
+    "backend.safety",
     "backend.simulation",
 ]
 

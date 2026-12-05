@@ -9,9 +9,9 @@ their roles itself.
 
 | Role | Definition | Tools | Owns (may write) |
 |------|-----------|-------|------------------|
-| Orchestrator | main session | all (normal permissions) | `workflow/STATUS.md`, `workflow/TASKS.md`, `workflow/tasks/<ID>/TASK.md`, `workflow/WORKFLOW.md`, `workflow/templates/**`, `CLAUDE.md`, `.claude/**`, approval status in `docs/DECISIONS.md`, `references/extracted/**` |
+| Orchestrator | main session | all (normal permissions) | `workflow/STATUS.md`, `workflow/TASKS.md`, `workflow/tasks/<ID>/TASK.md`, `workflow/WORKFLOW.md`, `workflow/templates/**`, `CLAUDE.md`, `.claude/**`, approval status in `docs/DECISIONS.md`, `references/extracted/**`, `learning/MORNING_REPORT.md` |
 | Planner | `.claude/agents/planner.md` | Read, Glob, Grep, Write, Edit (no shell) | `workflow/tasks/<ID>/PLAN.md` |
-| Developer | `.claude/agents/developer.md` | Read, Glob, Grep, Write, Edit, Bash | `backend/**`, `tests/**` except `tests/review/**`, `experiments/**`, `scripts/**`, `docs/**`, `README.md`, `requirements.txt`, `pyproject.toml`, `workflow/tasks/<ID>/IMPLEMENTATION.md` |
+| Developer | `.claude/agents/developer.md` | Read, Glob, Grep, Write, Edit, Bash | `backend/**`, `tests/**` except `tests/review/**`, `experiments/**`, `scripts/**`, `docs/**`, `learning/**` except `learning/MORNING_REPORT.md`, `README.md`, `requirements.txt`, `pyproject.toml`, `workflow/tasks/<ID>/IMPLEMENTATION.md` |
 | Reviewer | `.claude/agents/reviewer.md` | Read, Glob, Grep, Write, Edit, Bash | `tests/review/**`, `workflow/tasks/<ID>/REVIEW.md` |
 
 The human (project owner) approves decisions, plans and commits.
