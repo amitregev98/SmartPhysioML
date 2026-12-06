@@ -49,7 +49,8 @@ def extract_text(docx_path: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    summary = __doc__.splitlines()[0] if __doc__ else None  # __doc__ is None under python -OO
+    parser = argparse.ArgumentParser(description=summary)
     parser.add_argument("source", type=Path, help="input .docx file")
     parser.add_argument("output", type=Path, help="output .txt file (UTF-8)")
     args = parser.parse_args(argv)

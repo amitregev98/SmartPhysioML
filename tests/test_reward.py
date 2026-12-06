@@ -3,6 +3,7 @@
 import itertools
 import math
 from dataclasses import dataclass, replace
+from typing import TypedDict
 
 import numpy as np
 import pytest
@@ -266,14 +267,22 @@ def _map_transition(result: TransitionResult) -> RewardOutcome:
     return SAFETY
 
 
+class _Flags(TypedDict):
+    """Keyword arguments of `make_transition` varied by the test (typed, so `**flags` is checked)."""
+
+    next_set_number: int
+    patient_stopped_early: bool
+    safety_stop: bool
+
+
 def test_transition_result_mapping_for_all_four_kinds() -> None:
     config = simulation_example_config()
     state = DifficultyState(1, 1, 1)
-    kinds = {
-        CONTINUE: dict(next_set_number=2, patient_stopped_early=False, safety_stop=False),
-        SESSION: dict(next_set_number=3, patient_stopped_early=False, safety_stop=False),
-        QUIT: dict(next_set_number=2, patient_stopped_early=True, safety_stop=False),
-        SAFETY: dict(next_set_number=2, patient_stopped_early=True, safety_stop=True),
+    kinds: dict[RewardOutcome, _Flags] = {
+        CONTINUE: {"next_set_number": 2, "patient_stopped_early": False, "safety_stop": False},
+        SESSION: {"next_set_number": 3, "patient_stopped_early": False, "safety_stop": False},
+        QUIT: {"next_set_number": 2, "patient_stopped_early": True, "safety_stop": False},
+        SAFETY: {"next_set_number": 2, "patient_stopped_early": True, "safety_stop": True},
     }
     for expected, flags in kinds.items():
         result = make_transition(state, Action.KEEP, config, sets_per_session=3, **flags)
@@ -465,10 +474,14 @@ def test_real_set_observations_from_every_profile_are_accepted_unchanged(profile
 HUGE = 10**400  # an int that does not fit in a float
 
 
-@pytest.mark.parametrize("field", ["completion_time_s", "target_accuracy", "movement_quality"])
-def test_huge_int_observation_field_raises_invalid_observation(field: str) -> None:
+@pytest.mark.parametrize(
+    "obs",
+    [Obs(completion_time_s=HUGE), Obs(target_accuracy=HUGE), Obs(movement_quality=HUGE)],
+    ids=["completion_time_s", "target_accuracy", "movement_quality"],
+)
+def test_huge_int_observation_field_raises_invalid_observation(obs: Obs) -> None:
     with pytest.raises(InvalidObservationError):
-        reward_for_step(Obs(**{field: HUGE}), CONTINUE, CFG)
+        reward_for_step(obs, CONTINUE, CFG)
 
 
 def test_huge_int_time_score_raises_invalid_observation() -> None:

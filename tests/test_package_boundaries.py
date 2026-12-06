@@ -102,6 +102,7 @@ def test_simulation_code_never_names_reward_policy_or_agent() -> None:
                 first = node.body[0] if node.body else None
                 if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) \
                         and isinstance(first.value.value, str):
+                    assert first.end_lineno is not None  # ast.parse always sets end_lineno
                     docstring_lines.update(range(first.lineno, first.end_lineno + 1))
         for number, line in enumerate(source.splitlines(), start=1):
             if number not in docstring_lines and any(word in line.lower() for word in banned):
@@ -126,6 +127,7 @@ def test_reward_code_never_names_hidden_simulator_state() -> None:
                 first = node.body[0] if node.body else None
                 if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) \
                         and isinstance(first.value.value, str):
+                    assert first.end_lineno is not None  # ast.parse always sets end_lineno
                     docstring_lines.update(range(first.lineno, first.end_lineno + 1))
         for number, line in enumerate(source.splitlines(), start=1):
             if number not in docstring_lines and any(word in line.lower() for word in banned):

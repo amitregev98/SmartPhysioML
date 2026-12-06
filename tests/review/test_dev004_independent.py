@@ -194,7 +194,8 @@ def test_fatigue_saturates_at_one_and_capacity_stays_positive() -> None:
         r = patient.perform_set(ExerciseSettings(150, 5, 10))
         assert r.latent.fatigue_end == 1.0
         assert r.observation.completed and math.isfinite(r.observation.completion_time_s)
-        assert 0.0 <= r.observation.movement_quality <= 1.0
+        quality = r.observation.movement_quality
+        assert quality is not None and 0.0 <= quality <= 1.0
 
 
 def test_no_quit_when_quit_rate_is_zero_even_at_the_hardest_setting() -> None:
@@ -260,8 +261,10 @@ def test_crn_p1_p2_p3_hold_for_random_valid_profiles(pr: PatientProfile) -> None
             narrow, wide = first(pr, seed, ExerciseSettings(angle, 5, reps)), first(pr, seed, ExerciseSettings(angle, 15, reps))
             assert narrow.latent == wide.latent
             assert replace(narrow.observation, target_accuracy=None) == replace(wide.observation, target_accuracy=None)
-            if narrow.observation.target_accuracy is not None:
-                assert wide.observation.target_accuracy >= narrow.observation.target_accuracy
+            narrow_acc = narrow.observation.target_accuracy
+            wide_acc = wide.observation.target_accuracy
+            if narrow_acc is not None:
+                assert wide_acc is not None and wide_acc >= narrow_acc
         # P-2: larger angle never completes more; fatigue_end no smaller when both complete.
         for low, high in itertools.combinations(CONFIG.target_angles_deg, 2):
             a, b = first(pr, seed, ExerciseSettings(low, 10, 10)), first(pr, seed, ExerciseSettings(high, 10, 10))
@@ -297,12 +300,14 @@ def test_p3_first_repetitions_are_identical_repetition_by_repetition(name: str) 
 
 
 def test_simulation_does_not_touch_global_random_state() -> None:
-    np_state, py_state = np.random.get_state(), random.getstate()
+    np_state, py_state = np.random.get_state(legacy=True), random.getstate()  # legacy=True is the runtime default
+    assert isinstance(np_state, tuple)  # legacy tuple form; narrows the stub's `dict | tuple`
     patient = SyntheticPatient(get_profile("variable"), np.random.default_rng(1))
     for s in ALL_SETTINGS[:10]:
         patient.start_session()
         patient.perform_set(s)
-    after = np.random.get_state()
+    after = np.random.get_state(legacy=True)  # legacy=True is the runtime default
+    assert isinstance(after, tuple)  # legacy tuple form; narrows the stub's `dict | tuple`
     assert np_state[0] == after[0] and np.array_equal(np_state[1], after[1]) and np_state[2:] == after[2:]
     assert random.getstate() == py_state
 

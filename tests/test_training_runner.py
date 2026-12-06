@@ -228,6 +228,7 @@ def test_runner_source_never_mentions_hidden_simulator_data_outside_docstrings()
             if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)) and node.body:
                 first = node.body[0]
                 if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                    assert first.end_lineno is not None  # ast.parse always sets end_lineno
                     docstring_lines.update(range(first.lineno, first.end_lineno + 1))
         for number, line in enumerate(source.splitlines(), start=1):
             if number not in docstring_lines and any(word in line.lower() for word in banned):

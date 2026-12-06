@@ -21,3 +21,4 @@ supersede the provisional DEV-003/DEV-004 titles in `docs/ROADMAP.md`.
 | DEV-008 | Experiments and evaluation | DONE | `workflow/tasks/DEV-008/` |
 | EDU-002 | Expand the Hebrew learning materials | DONE | `workflow/tasks/EDU-002/` |
 | DOC-001 | Development journal and current state | DONE | `workflow/tasks/DOC-001/` |
+| QA-001 | Static type checking, bug fixes and QA (maintenance) | DONE (awaiting owner commit decision) | `workflow/tasks/QA-001/` |

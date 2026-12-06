@@ -12,6 +12,7 @@ assumptions, not clinical values, and this is not a medical device.
 
 import argparse
 from collections.abc import Sequence
+from typing import TypedDict
 
 import numpy as np
 
@@ -29,6 +30,14 @@ SETS_PER_SESSION = 3  # [SIM] sets per session used in the demo
 SESSIONS_SHOWN = 8  # [SIM] sessions of the capacity trace in section [5]
 # Fixed configurations of section [6]: (label, angle level, zone level, repetitions level).
 FIXED_CONFIGS = (("easy", (0, 2, 0)), ("medium", (2, 1, 1)), ("hard", (4, 0, 3)))
+
+
+class _TransitionFlags(TypedDict):
+    """Keyword arguments of `make_transition` that the demo varies (typed, so `**flags` is checked)."""
+
+    next_set_number: int
+    patient_stopped_early: bool
+    safety_stop: bool
 
 
 def _settings(config: DifficultyConfig, levels: tuple[int, int, int]) -> ExerciseSettings:
@@ -113,11 +122,11 @@ def section_transitions(config: DifficultyConfig) -> None:
         print(f"    {state.as_tuple()} proposed {decision.proposed_action.name} -> {result}")
 
     print(f"  episode outcomes (sets per session = {SETS_PER_SESSION} [SIM]):")
-    cases = (
-        ("continue", dict(next_set_number=2, patient_stopped_early=False, safety_stop=False)),
-        ("session completed (terminal)", dict(next_set_number=3, patient_stopped_early=False, safety_stop=False)),
-        ("patient quit (terminal)", dict(next_set_number=2, patient_stopped_early=True, safety_stop=False)),
-        ("safety stop (truncated)", dict(next_set_number=2, patient_stopped_early=False, safety_stop=True)),
+    cases: tuple[tuple[str, _TransitionFlags], ...] = (
+        ("continue", {"next_set_number": 2, "patient_stopped_early": False, "safety_stop": False}),
+        ("session completed (terminal)", {"next_set_number": 3, "patient_stopped_early": False, "safety_stop": False}),
+        ("patient quit (terminal)", {"next_set_number": 2, "patient_stopped_early": True, "safety_stop": False}),
+        ("safety stop (truncated)", {"next_set_number": 2, "patient_stopped_early": False, "safety_stop": True}),
     )
     for label, flags in cases:
         step = make_transition(start, Action.KEEP, config, sets_per_session=SETS_PER_SESSION, **flags)

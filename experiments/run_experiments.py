@@ -312,6 +312,9 @@ def build_agent(spec: MethodSpec, setup: Setup, streams: TrainingStreams) -> QLe
     n_states = setup.space.size
     if spec.kind == "q_learning":
         return build_q_learning(n_states, NUMBER_OF_ACTIONS, streams)
+    if spec.planning_steps is None or spec.model_kind is None:
+        # Unreachable for ALL_METHODS; same exception class as the DynaQConfig rejection of None.
+        raise TypeError(f"method {spec.name!r} needs planning_steps and model_kind")
     return build_dyna_q(
         n_states, NUMBER_OF_ACTIONS, streams, planning_steps=spec.planning_steps, model_kind=spec.model_kind
     )
@@ -485,7 +488,13 @@ def build_eval_rows(config: ExperimentConfig, results: dict[RunKey, RunResult], 
                         curve = training_reward_curve(result, reward)
                         row["auc_disc_return"] = math.fsum(curve.values()) / len(curve)
                     if spec.is_learner:
-                        changes = [c.policy_change for c in result.checkpoints if c.episode > config.episodes / 2]
+                        changes: list[float] = []
+                        for checkpoint in result.checkpoints:
+                            if checkpoint.episode > config.episodes / 2:
+                                if checkpoint.policy_change is None:
+                                    # Only checkpoint 0 has no previous policy; it is excluded by the filter.
+                                    raise TypeError("a checkpoint after the first half must have a policy_change")
+                                changes.append(checkpoint.policy_change)
                         row["stability_policy_change"] = math.fsum(changes) / len(changes) if changes else None
                         reached = episodes_to_level(training_reward_curve(result, reward), level[(profile, reward)])
                         row["episodes_to_level"] = reached

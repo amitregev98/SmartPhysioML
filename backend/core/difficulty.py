@@ -19,6 +19,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from types import MappingProxyType
+from typing import TypeVar
+
+_T = TypeVar("_T")
 
 
 class Dimension(Enum):
@@ -117,7 +120,7 @@ class ExerciseSettings:
         object.__setattr__(self, "target_zone_tolerance_deg", float(self.target_zone_tolerance_deg))
 
 
-def _as_tuple(name: str, values: Iterable[object]) -> tuple[object, ...]:
+def _as_tuple(name: str, values: Iterable[_T]) -> tuple[_T, ...]:
     """Convert a sequence to a tuple; reject strings and non-iterables."""
     if isinstance(values, (str, bytes)):
         raise TypeError(f"{name} must be a sequence of numbers, not text")
@@ -127,7 +130,7 @@ def _as_tuple(name: str, values: Iterable[object]) -> tuple[object, ...]:
         raise TypeError(f"{name} must be a sequence of numbers, got {values!r}") from None
 
 
-def _check_strictly_increasing(name: str, values: tuple[object, ...]) -> None:
+def _check_strictly_increasing(name: str, values: tuple[float, ...]) -> None:
     for earlier, later in zip(values, values[1:]):
         if not later > earlier:
             raise ValueError(f"{name} must be strictly increasing: {values}")

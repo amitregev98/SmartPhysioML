@@ -95,7 +95,9 @@ def test_w3_reward_of_the_real_simulator_observation() -> None:
     breakdown = reward_for_step(observation, RewardOutcome.CONTINUE, simulation_example_reward_config())
     # 16.46 s / 5 repetitions = 3.29 s per repetition, below the 4 s full-score threshold.
     assert breakdown.time == 1.0
-    assert breakdown.total == pytest.approx(0.8 + observation.movement_quality + 1.0 + 1.0, abs=1e-12)
+    quality = observation.movement_quality
+    assert quality is not None  # repetitions were performed in this set, so quality is defined
+    assert breakdown.total == pytest.approx(0.8 + quality + 1.0 + 1.0, abs=1e-12)
     assert breakdown.total == pytest.approx(3.7436487367458664, abs=1e-12)
     assert_documented("CODE_WALKTHROUGH.md", repr(breakdown.total))
     assert_documented("ALGORITHM_GUIDE.md", "3.7436")

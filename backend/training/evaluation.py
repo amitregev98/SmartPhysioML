@@ -43,6 +43,7 @@ from backend.simulation.patient import SyntheticPatient
 from backend.simulation.profiles import PatientProfile, profile_at_session
 from backend.training.runner import (
     EpisodeLog,
+    SessionPatient,
     StepRecord,
     TrainingConfig,
     reward_outcome_of,
@@ -103,7 +104,7 @@ class GreedyAgentPolicy:
 
 def run_policy_episode(
     policy: EvaluationPolicy,
-    patient: SyntheticPatient,
+    patient: SessionPatient,
     gate: SafetyGate,
     config: TrainingConfig,
     episode: int,

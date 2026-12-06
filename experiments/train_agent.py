@@ -315,7 +315,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     builder = AGENT_BUILDERS[args.agent]
     if args.agent == "dyna-q":
         model_kind = ModelKind.LAST_OBSERVATION if args.model == "last" else ModelKind.ALL_OUTCOMES
-        builder = partial(builder, planning_steps=args.planning_steps, model_kind=model_kind)
+        builder = partial(build_dyna_q, planning_steps=args.planning_steps, model_kind=model_kind)
     agent = builder(space.size, NUMBER_OF_ACTIONS, streams)
     patient = SyntheticPatient(get_profile(args.profile), streams.patient)
 

@@ -45,7 +45,7 @@ def _config(shape: tuple[int, int, int]) -> DifficultyConfig:
     )
 
 
-def _ref_apply(levels: tuple[int, int, int], shape: tuple[int, int, int], action: Action):
+def _ref_apply(levels: tuple[int, ...], shape: tuple[int, int, int], action: Action):
     effect = REFERENCE[action]
     if effect is None:
         return levels
@@ -112,8 +112,13 @@ class _Fixed:
         self.name = name
         self._result = result
 
-    def permitted_actions(self, state, config, context):  # noqa: ANN001
-        return self._result
+    def permitted_actions(
+        self, state: DifficultyState, config: DifficultyConfig, context: SafetyContext
+    ) -> frozenset[Action]:
+        # S-1: deliberate protocol violation. The test feeds the gate lists, None and non-Action
+        # members to verify it fails closed with SafetyConfigurationError; a valid value would
+        # remove the test.
+        return self._result  # pyright: ignore[reportReturnType]
 
 
 @pytest.mark.parametrize(

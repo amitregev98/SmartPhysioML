@@ -9,14 +9,14 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from backend.core.difficulty import DifficultyState, simulation_example_config
+from backend.core.difficulty import DifficultyState, ExerciseSettings, simulation_example_config
 from backend.reward import simulation_example_reward_config
 from backend.rl.dyna_q import DynaQAgent, DynaQConfig, ModelKind
 from backend.rl.q_learning import QLearningAgent, spec_example_config
 from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace
 from backend.safety.constraints import SafetyContext
 from backend.safety.gate import SafetyGate
-from backend.simulation.patient import SyntheticPatient
+from backend.simulation.patient import SetResult, SyntheticPatient
 from backend.simulation.profiles import PROFILE_NAMES, get_profile, profile_at_session
 from backend.training import (
     FixedPolicy,
@@ -327,12 +327,12 @@ class RecordingPatient:
 
     def __init__(self, inner: SyntheticPatient) -> None:
         self._inner = inner
-        self.sets: list[object] = []
+        self.sets: list[SetResult] = []
 
     def start_session(self) -> None:
         self._inner.start_session()
 
-    def perform_set(self, settings):  # type: ignore[no-untyped-def]
+    def perform_set(self, settings: ExerciseSettings) -> SetResult:
         result = self._inner.perform_set(settings)
         self.sets.append(result)
         return result

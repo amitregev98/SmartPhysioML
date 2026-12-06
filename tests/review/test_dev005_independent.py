@@ -49,19 +49,19 @@ SEVEN_FIELDS = frozenset({
 
 @dataclass(frozen=True)
 class Obs:
-    required_repetitions: object = 5
-    completed_repetitions: object = 5
-    completed: object = True
-    early_termination: object = False
-    target_accuracy: object = 0.8
-    movement_quality: object = 0.7
-    completion_time_s: object = 25.0
+    required_repetitions: int = 5
+    completed_repetitions: int = 5
+    completed: bool = True
+    early_termination: bool = False
+    target_accuracy: float | None = 0.8
+    movement_quality: float | None = 0.7
+    completion_time_s: float = 25.0
 
 
 # --- oracle written from PLAN 4.3-4.5 --------------------------------------------------------
 
 
-def oracle(obs: Obs, outcome: RewardOutcome, cfg: RewardConfig) -> dict:
+def oracle(obs: Obs, outcome: RewardOutcome, cfg: RewardConfig) -> tuple[dict[str, float], tuple[str, ...]]:
     R, m = obs.required_repetitions, obs.completed_repetitions
     A, Q, T = obs.target_accuracy, obs.movement_quality, obs.completion_time_s
     s_acc = 0.0 if A is None else A
@@ -99,8 +99,7 @@ def oracle(obs: Obs, outcome: RewardOutcome, cfg: RewardConfig) -> dict:
         missing.append("movement_quality")
     if m == 0:
         missing.append("time")
-    parts["missing"] = tuple(missing)
-    return parts
+    return parts, tuple(missing)
 
 
 def random_config(rng: np.random.Generator) -> RewardConfig:
@@ -110,8 +109,11 @@ def random_config(rng: np.random.Generator) -> RewardConfig:
         low = float(rng.uniform(0.0, 0.9))
         challenge = ChallengeShapingConfig(float(rng.uniform(0, 2)), low, float(rng.uniform(low, 1.0)),
                                            float(rng.uniform(0.01, 0.6)))
-    return RewardConfig(*(float(rng.uniform(0, 3)) for _ in range(4)), float(rng.uniform(0, 2)),
-                        float(rng.uniform(0, 10)), TimeScoreConfig(ok, ok + float(rng.uniform(0.01, 12))), challenge)
+    w_acc, w_qual, w_time, w_comp = (float(rng.uniform(0, 3)) for _ in range(4))
+    bonus = float(rng.uniform(0, 2))
+    penalty = float(rng.uniform(0, 10))
+    time_score = TimeScoreConfig(ok, ok + float(rng.uniform(0.01, 12)))
+    return RewardConfig(w_acc, w_qual, w_time, w_comp, bonus, penalty, time_score, challenge)
 
 
 def random_valid(rng: np.random.Generator) -> tuple[Obs, RewardOutcome]:
@@ -140,11 +142,11 @@ def test_oracle_agrees_on_random_configs_and_observations() -> None:
         cfg = random_config(rng)
         obs, outcome = random_valid(rng)
         got = reward_for_step(obs, outcome, cfg)
-        exp = oracle(obs, outcome, cfg)
+        exp, exp_missing = oracle(obs, outcome, cfg)
         for key in ("accuracy", "movement_quality", "time", "completion", "session_completion_bonus",
                     "challenge", "quit_penalty", "total"):
             assert math.isclose(getattr(got, key), exp[key], rel_tol=1e-12, abs_tol=1e-12), (key, obs, outcome)
-        assert got.missing == exp["missing"]
+        assert got.missing == exp_missing
         assert got.challenge_enabled == (cfg.challenge is not None)
         # bounds and exact fsum invariant
         assert cfg.min_total <= got.total <= cfg.max_total
@@ -364,10 +366,11 @@ def test_challenge_off_total_is_monotone_on_random_pairs() -> None:
     for _ in range(1000):
         cfg = replace(random_config(rng), challenge=None)
         R = int(rng.integers(1, 10))
-        base = Obs(R, R, True, False, float(rng.random()), float(rng.random()), float(rng.uniform(0, 20 * R)))
+        accuracy, quality, seconds = float(rng.random()), float(rng.random()), float(rng.uniform(0, 20 * R))
+        base = Obs(R, R, True, False, accuracy, quality, seconds)
         out = RewardOutcome.CONTINUE
         t0 = reward_for_step(base, out, cfg).total
-        a2, q2 = float(rng.uniform(base.target_accuracy, 1)), float(rng.uniform(base.movement_quality, 1))
+        a2, q2 = float(rng.uniform(accuracy, 1)), float(rng.uniform(quality, 1))
         assert reward_for_step(replace(base, target_accuracy=a2), out, cfg).total >= t0
         assert reward_for_step(replace(base, movement_quality=q2), out, cfg).total >= t0
         t2 = base.completion_time_s + float(rng.uniform(0, 50))

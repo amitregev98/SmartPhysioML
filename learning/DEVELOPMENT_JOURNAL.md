@@ -2,14 +2,14 @@
 
 > **אב-טיפוס מחקרי, לא מכשיר רפואי, לא לשימוש בהחלטות קליניות.** רק D-016..D-019 בסטטוס Approved (תשתית פיתוח בלבד). D-001..D-015 הם Preliminary או Proposed, ו-D-020..D-044 הם Proposed. כל מספר בקוד, בניסויים וביומן הזה הוא `[SIM]` (הנחת סימולציה, לא ערך קליני). `[מימוש]` = קיים בקוד; `[עתידי]` = לא קיים; `[PROP]` = הצעה הנדסית שלא אושרה.
 
-נכון ל-2026-12-05, בסוף הקריאה האחרונה של EDU-002 ו-DOC-001 (שתי המשימות ממתינות ל-review; הסטטוס הסמכותי ב-`workflow/STATUS.md`).
+נכון ל-2026-12-06, בסוף קריאת התיעוד (D2) של משימת התחזוקה QA-001, ש-reviewer אישר אותה (APPROVED, Cycle 1) והיא ממתינה להחלטת הבעלים על commit. הרשומות של DEV-001 עד DOC-001 נכתבו ב-2026-12-05, כשעבודת אבן דרך 2 עדיין לא הייתה ב-commit; מאז היא נכנסה ל-commit 672be78 (ציר הזמן בסעיף 2 נשאר כפי שנכתב, ושם 672be78 עדיין חסר). הסטטוס הסמכותי ב-`workflow/STATUS.md`.
 
 היומן הוא **שחזור** של ההיסטוריה ההנדסית מתוך הקבצים שבמאגר ומתוך Git. הוא אינו changelog: בכל משימה הוא מסביר מה הייתה הבעיה, איך תוכן הפתרון, למה, ומה נשאר פתוח. המצב הנוכחי (איפה עצרנו, מה הצעד הבא) נמצא ב-[CURRENT_STATE](CURRENT_STATE.md). המקרא הכללי של הסימונים ב-[START_HERE](START_HERE.md). הסטטוס הסמכותי של כל משימה הוא `workflow/STATUS.md`.
 
 ## תוכן עניינים
 1. מקורות וכללי יושרה
 2. ציר זמן של Git
-3. רשומות לפי סדר כרונולוגי: DEV-001, DEV-001B, RES-002, DEV-002, DEV-003, DEV-004, EDU-001, DEV-004B, DEV-005, DEV-006, DEV-007, DEV-008, EDU-002, DOC-001
+3. רשומות לפי סדר כרונולוגי: DEV-001, DEV-001B, RES-002, DEV-002, DEV-003, DEV-004, EDU-001, DEV-004B, DEV-005, DEV-006, DEV-007, DEV-008, EDU-002, DOC-001, ואחריהן משימת התחזוקה QA-001
 4. אי-התאמות שנמצאו בין המקורות
 
 ## 1. מקורות וכללי יושרה
@@ -921,6 +921,104 @@ CURRENT_STATE מתיישן ברגע שהמצב משתנה (שינוי ב-working
 
 ### 13. במה תלויה המשימה הבאה
 באישור הבעלים ל-commit של אבן דרך 2 (פסק ה-review כבר קיים). אחרי commit יש לעדכן את סעיפים 5 ו-6 של CURRENT_STATE. לא מתחילים משימה חדשה אוטומטית.
+
+---
+
+## QA-001: בדיקת טיפוסים סטטית (static type checking), תיקוני באגים ו-QA
+
+משימת תחזוקה (לא אבן דרך), ולכן היא מופיעה כאן אחרי DOC-001 ומחוץ לסדר 14 הרשומות של אבן דרך 2. היא לא שינתה אף נוסחה, אלגוריתם או תוצאה ניסויית; כל התוצאות נשארות סינתטיות (`[SIM]`).
+
+| שדה | ערך |
+|-----|-----|
+| תאריכים | TASK נוצר 2026-12-05; קריאת ה-developer הראשונה (D1) וקריאת ה-reviewer לתחזוקת בדיקות (R1) ב-2026-12-06; קריאת התיעוד (D2) ב-2026-12-06 (`workflow/tasks/QA-001/TASK.md`, טבלת הסטטוס) |
+| verdict ו-review | **QA-001 reviewer verdict APPROVED (Cycle 1), ממתין להחלטת הבעלים על commit; שום דבר לא נכנס ל-commit.** R1 הסתיימה: אפס שגיאות בבדיקות של ה-reviewer. הסטטוס הסמכותי: `workflow/STATUS.md` |
+| commit | לא נכלל ב-commit; HEAD הוא 672be78 (אבן דרך 2), ולא נדחף כלום |
+| החלטות | D-045 ב-`docs/DECISIONS.md`: הכלי (pyright) אושר על ידי הבעלים כלי פיתוח בלבד; בחירות הטיפוסים הן Preliminary (שער ה-Orchestrator, סקירת הבעלים ממתינה) |
+| בדיקות אחרי המשימה | 1760 עברו, 0 נכשלו (1751 מ-672be78 + 3 בדיקות רגרסיה של QA-001 + 6 בדיקות לכל קובץ שנוצרו עבור קובץ הלימוד החדש QA_001_REPORT.md) |
+| קבצים | [TASK](../workflow/tasks/QA-001/TASK.md) · [PLAN](../workflow/tasks/QA-001/PLAN.md) · [IMPLEMENTATION](../workflow/tasks/QA-001/IMPLEMENTATION.md) · [REVIEW](../workflow/tasks/QA-001/REVIEW.md) · [דוח QA_001_REPORT](QA_001_REPORT.md) |
+
+### 1. מה היה קיים לפני
+סוויטת בדיקות מלאה שעברה (1751 בדיקות ב-672be78, אזהרות כשגיאות), אבל חלון הבעיות של Pylance (מצב basic, בעורך VS Code) הציג **104 שגיאות ב-21 קבצים**. לא היה כלי בשורת פקודה שמריץ את אותה בדיקה, ולא היה קובץ הגדרות לבדיקת טיפוסים.
+
+### 2. הבעיה שנפתרה
+**בדיקת טיפוסים סטטית (static type checking)** היא ניתוח של הקוד בלי להריץ אותו: הכלי קורא את ה-type annotations, מסיק טיפוסים לכל ביטוי, ומדווח כשערך מטיפוס אחד משמש במקום שמצפה לטיפוס אחר (למשל `None` במקום `float`). בפייתון ה-annotations **אינם נאכפים בזמן ריצה**: הקוד רץ גם כשהם שגויים.
+**למה 1751 בדיקות עברו בזמן ש-Pylance הציג שגיאות?** בדיקה מריצה רק את המסלולים שהיא מפעילה, עם ערכים אמיתיים (מספר ולא `None`), ולכן שגיאה שמופיעה רק בהכרזה לא מדויקת לא נחשפת. הכלי הסטטי מנתח **את כל המסלולים** לפי הטיפוסים המוצהרים, גם מסלולים שאף בדיקה לא מגיעה אליהם. שתי הגישות משלימות זו את זו, ואף אחת לא מחליפה את השנייה.
+
+### 3. איך תוכנן הפתרון
+PLAN: להתקין כלי שורת פקודה שמשחזר את Pylance, ללמוד את 104 השגיאות, ולסווג אותן לפי **שורש הבעיה** ולא לפי שורה (הן נובעות מ-20 שורשים, קבוצות G1..G17). כללים: בלי להחליש את הבדיקה (לא `Any`, לא `cast`, לא directive ברמת קובץ, לא החרגת קבצים), בלי למחוק או להחליש בדיקות, ובלי שינוי התנהגות. התחלקות עבודה לפי בעלות: ה-developer תיקן קוד ייצור ובדיקות שלו (D1), ה-reviewer תיקן את `tests/review/` (R1, כי הוא הבעלים שלהן), וה-developer סגר את התיעוד (D2).
+**הסיווג של 104 השגיאות (סעיף 6 בבריף):**
+
+| סיווג | מספר שגיאות |
+|-------|-------------|
+| באג אמיתי בזמן ריצה (G8) | 1 |
+| type annotation חסר או שגוי | 15 |
+| חסר narrowing | 27 |
+| ממשק או protocol שגוי | 3 |
+| test double או fixture עם טיפוסים שגויים | 45 |
+| קלט לא תקין במכוון בבדיקה שלילית (G14c) | 1 |
+| מגבלה של הכלי או stub לא מדויק (G12, G13b) | 12 |
+| **סך הכול** | **104** (נגזר) |
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+- **חדש:** `pyrightconfig.json` (מצב basic; כולל `backend`, `experiments`, `tests`, `scripts` ו-`.claude/hooks`), `tests/test_qa001_regressions.py` (3 בדיקות), [דוח QA_001_REPORT](QA_001_REPORT.md) של ה-Orchestrator.
+- **קוד ייצור:** `backend/core/difficulty.py`, `backend/training/runner.py`, `backend/training/evaluation.py`, `experiments/analysis.py`, `experiments/demo_simulation.py`, `experiments/run_experiments.py`, `experiments/svg_plot.py`, `experiments/train_agent.py`, `scripts/extract_docx_text.py`.
+- **בדיקות של ה-developer:** `tests/test_evaluation_protocol.py`, `test_learning_docs.py`, `test_learning_examples.py`, `test_package_boundaries.py`, `test_reward.py`, `test_rule_baseline.py`, `test_simulated_patient.py`, `test_training_runner.py`.
+- **בדיקות של ה-reviewer:** `tests/review/test_dev003_independent.py`, `test_dev004_independent.py`, `test_dev005_independent.py`, `test_dev007_independent.py`, `test_dev008_independent.py`, `test_edu002_doc001_independent.py`.
+- **תיעוד:** `docs/DECISIONS.md` (D-045), הרשומה הזאת, CURRENT_STATE, START_HERE.
+
+### 5. למה נבחר המימוש
+- **תיקון שורש משותף במקום תיקון שורה-שורה.** דוגמה (G15a, `backend/training/runner.py`): שדה שהוצהר `observation: object` שונה ל-`observation: ObservedSetPerformance`. שורה אחת תיקנה 4 שגיאות בבדיקות והפכה 8 הערות `# type: ignore` למיותרות (3 ב-`runner.py`, 5 ב-`analysis.py`; בסך הכול הוסרו 9 הערות, יחד עם אחת ב-`test_evaluation_protocol.py`):
+```python
+# לפני
+observation: object
+# אחרי
+observation: ObservedSetPerformance
+```
+- **הכרזה מדויקת במקום suppression.** דוגמה (G3, `experiments/demo_simulation.py`): הקריאה `dict(next_set_number=2, patient_stopped_early=False, ...)` הוסקה כ-`dict[str, int]` (ו-`False` הופך `int`), ולכן הוחלפה ב-`TypedDict` עם dict literal. הערכים זהים.
+- **narrowing מפורש.** כשערך יכול להיות `None` לפי הטיפוס, נוספה בדיקה שזורקת `TypeError` (אותו סוג חריגה שהקוד זרק קודם, כשנכשל על `None`) ולא סינון שקט: בשלושה מסלולים שלא אמורים לקרות (D-2 בתוכנית). `assert isinstance(...)` או `assert ... is not None` שימשו במקומות שבהם הערך מובטח בבדיקה עצמה.
+- **suppression צר רק לקלט לא תקין במכוון (2 בסך הכול).** דוגמה (G10, `tests/review/test_dev003_independent.py`): test double שמחזיר בכוונה ערכים שגויים כדי לבדוק ש-safety gate נכשל בצורה סגורה (fail closed). הטיפוס תוקן וה-suppression היחיד נמצא בשורת ה-`return` המכוונת, עם נימוק מעליה (S-1):
+```python
+return self._result  # pyright: ignore[reportReturnType]
+```
+  ה-suppression השני (S-2) הוא בלולאה השלילית של `profile_at_session` ב-`tests/review/test_dev008_independent.py`, שמעבירה `True` ו-`1.0` בכוונה ומצפה ל-`TypeError` או `ValueError`.
+- **תיקונים לפי סוג:** annotation שגוי תוקן בהכרזה; narrowing חסר נוסף כ-check מפורש; protocol שגוי תוקן בממשק (`SessionPatient` ב-`backend/training/evaluation.py`); test double שגוי תוקן בהגדרה שלו; מגבלת כלי (stub של numpy: `np.random.get_state(legacy=True)` מוגדר כ-`dict | tuple`) טופלה ב-`assert isinstance(state, tuple)`, ובזמן ריצה `legacy=True` הוא ברירת המחדל.
+- **באג אמיתי אחד (G8, חומרה נמוכה):** `scripts/extract_docx_text.py` קרא ל-`__doc__.splitlines()`. תחת `python -OO` ה-docstrings נמחקים, `__doc__` הוא `None` והסקריפט קורס ב-`AttributeError`. הפקודה המתועדת לא משתמשת ב-`-OO`, ולכן הבאג היה רדום. התיקון: `summary = __doc__.splitlines()[0] if __doc__ else None`. בדיקת הרגרסיה T-1 **נכשלה** על ייצוא של 672be78 ועוברת עכשיו. T-2 ו-T-3 מקבעות את התנהגות ה-`TypeError` ועוברות גם לפני התיקון וגם אחריו.
+- **לא נמצא באג באף אלגוריתם מוגן:** Model A, reward, Q-Learning, Dyna-Q, masking, safety, simulator, seeds, evaluation ו-statistics.
+
+### 6. חלופות שנשקלו
+PLAN §10 (D-1..D-5, מספור מקומי של התוכנית, לא מזהי החלטות): (D-1) להמיר גם את ההערות `# type: ignore` הקיימות, או להשאיר ולבצע audit בלבד, ונבחר audit. (D-3) `operator.gt` להשוואת tuple: **לא עבד** עם ה-typeshed הנוכחי, ולכן `_as_tuple` הפך generic (`Iterable[_T] -> tuple[_T, ...]`) וההשוואה `later > earlier` וסדר החריגות נשארו זהים. (D-4) `list[ParameterSet]` לעזרי parametrize, כולל 6 שגיאות נגזרות ב-`tests/review/test_edu002_doc001_independent.py` שתוקנו ב-narrowing. נדחו: `Any`, `cast`, אי-הכללת קבצים ומצב strict (מסתירים או מנפחים אבחנות), והוספת pyright ל-`requirements.txt` (זו לא תלות של המוצר).
+
+### 7. החיבור לקוד הקיים
+התיקונים הם בהכרזות ובבדיקות בלבד; אף פונקציה לא שינתה חתימה בזמן ריצה, ו-`backend.rl` לא נגע. כללי החבילות (`tests/test_package_boundaries.py`) ובדיקות התיעוד (`tests/test_learning_docs.py`) ממשיכים לעבור. הכלי הוא תוספת לתהליך האימות לצד pytest: pytest בודק התנהגות, pyright בודק עקביות טיפוסים.
+
+### 8. זרימת הנתונים
+אין שינוי בזרימת נתונים בקוד. בתהליך האימות: מקור הקוד ו-`pyrightconfig.json` נכנסים ל-pyright, ויוצא דוח אבחנות (קובץ, שורה, כלל). שקילות ההרצה הוכחה כך: ניסויים (`demo_simulation`, `reward_curves`, `train_agent` עם q-learning ועם dyna-q, ו-`run_experiments --quick`, כולם עם seed 2026) הניבו 29 קבצים בשתי ההרצות; 28 זהים ב-SHA-256; הקובץ היחיד השונה הוא `quick/timing.csv` (זמני ריצה, wall-clock), שהוחרג בכוונה.
+
+### 9. איך להריץ ולהתנסות
+מתיקיית הפרויקט (PowerShell):
+```powershell
+.venv\Scripts\python.exe -m pyright
+.venv\Scripts\python.exe -m pytest -q
+```
+צורת ה-module (`-m pyright`) נדרשת כי `pyright.exe` חסום במחשב הזה על ידי Windows Application Control, ולא נעשה ניסיון לעקוף את המדיניות. הכלי הוא **כלי פיתוח בלבד**: הוא הותקן ל-`.venv` באישור הבעלים, אינו ב-`requirements.txt` ואינו נחוץ להרצת המוצר. תוצאה צפויה: `0 errors, 0 warnings` על 71 קבצים. להתנסות: להוסיף בקובץ בדיקה הכרזה שגויה (למשל `x: int = None`) ולהריץ שוב.
+
+### 10. איך נבדק
+- **pyright:** 104 שגיאות לפני, **0 שגיאות ו-0 warnings, 71 קבצים** אחרי (ה-Orchestrator הריץ מחדש). בנקודת הבסיס הרשימות של Pyright ושל Pylance זהות. Pyright בודק גם את `.claude/hooks/enforce_file_ownership.py` ומצא 0 שגיאות.
+- **pytest:** 1760 עברו (1751 + T-1..T-3 + 6 בדיקות מפורמטרות של `tests/test_learning_docs.py` על הקובץ החדש QA_001_REPORT.md), 0 נכשלו; `compileall` הסתיים ב-exit 0.
+- **שלמות הבדיקות:** 9 הערות `# type: ignore` מיותרות הוסרו, נוספו 2 suppressions צרים, ואף בדיקה לא נמחקה, לא דולגה ולא הוחלשה. בקבצי `test_dev005_independent.py` הגרסה הישנה והחדשה של `random_config`/`random_valid` נתנו תוצאות זהות ב-200 seeds × 25 הגרלות (זרם ה-RNG לא השתנה).
+
+### 11. מגבלות שנותרו
+- **audit של הערות `# type: ignore` קיימות:** Pyright מתייחס להערה כזו כהתעלמות מכל השורה. הרצה עם `enableTypeIgnoreComments: false` על עותק scratch חשפה **117 אבחנות ב-89 שורות שונות, מאחורי 108 שורות `# type: ignore`**: 26 בקוד ייצור (10 ערכים לא מאומתים שנבדקים בזמן ריצה, ב-`backend/rl/episode.py`, `backend/rl/q_learning.py` ו-`backend/training/baselines.py`; 16 שורות תוצאה מסוג `dict[str, object]` ב-`experiments/run_experiments.py`) ו-91 בבדיקות (בעיקר קלט לא תקין בכוונה). לא נמצא בהן באג, והן לא תוקנו (D-1).
+- **ההודעה על `sys.stderr.reconfigure`** ב-hook שהבעלים ראה בעבר **לא שוחזרה** במצב basic, וה-hook לא שונה.
+- **Pylance עצמו לא נבדק מחדש בסוף המשימה**; האימות הסופי הוא ב-Pyright CLI. הרשימות היו זהות בבסיס, אבל אין לכך הוכחה אחרי התיקונים.
+- **Mermaid לא רונדר:** אין renderer (`mmdc` לא מותקן). 24 בלוקים, אף אחד לא רונדר; 18 מהם (אלה שבקבצי `learning/` שנאספים ב-`tests/test_learning_docs.py`) נבדקים מבנית, ו-5 הבלוקים ב-`docs/EXERCISE_GEOMETRY.md` ובלוק אחד ב-`learning/MORNING_REPORT.md` אינם מכוסים בבדיקה זו. כולם ממתינים לבדיקה ידנית בתצוגה מקדימה (רשימה ב-"Orchestrator checks" ב-[TASK](../workflow/tasks/QA-001/TASK.md)). רשומה זו לא הוסיפה תרשים.
+- בדיקות ה-reviewer הבלתי תלויות (R2) והאימות הסופי של התיעוד טרם הושלמו בזמן הכתיבה.
+
+### 12. היכן נעצר הפיתוח
+D1, R1 ו-D2 הושלמו: הקוד והבדיקות מתוקנים, 0 שגיאות בכלי, והתיעוד (הרשומה הזאת, CURRENT_STATE, START_HERE, D-045) נכתב. המשימה בבדיקה, ושום דבר לא נכנס ל-commit או נדחף.
+
+### 13. במה תלויה המשימה הבאה
+באישור הבעלים לסקירה ול-commit של עבודת QA-001 (ושל אבן דרך 2 אם טרם הוחלט, ראו CURRENT_STATE). אופציונלית, ורק באישור: משימת המשך להמרת ההערות `# type: ignore` הקיימות להכרזות מדויקות. לא מתחילים משימה חדשה אוטומטית.
 
 ---
 

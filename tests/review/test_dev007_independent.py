@@ -396,10 +396,12 @@ def test_stored_masks_and_flags() -> None:
     agent.learn(0, 0, 1.0, 2, mask, terminal=False, truncated=True)
     mask[:] = [False, True, False]
     (o,) = agent.model_outcomes(0, 0)
-    assert o.next_mask.tolist() == [True, False, True] and not o.next_mask.flags.writeable
+    stored_mask = o.next_mask
+    assert stored_mask is not None
+    assert stored_mask.tolist() == [True, False, True] and not stored_mask.flags.writeable
     assert o.truncated and not o.terminal
     with pytest.raises(ValueError):
-        o.next_mask[0] = False
+        stored_mask[0] = False
     agent.learn(1, 1, 2.0, 0, TOY_MASKS[0].copy(), terminal=True, truncated=False)  # mask given, terminal
     (t,) = agent.model_outcomes(1, 1)
     assert t.next_mask is None and t.terminal

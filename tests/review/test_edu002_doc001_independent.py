@@ -154,6 +154,7 @@ def test_mermaid_validator_rejects_mutated_real_diagrams() -> None:
     rejected = 0
     for case in cases:
         block = case.values[1]
+        assert isinstance(block, str)  # narrows ParameterSet.values; the value is always a str
         assert dev.validate_mermaid(block) == []
         mutated_quote = block.replace('"', "", 1)
         if '"' in block:

@@ -50,9 +50,9 @@ def check_invariants(result: SetResult) -> None:
     assert (o.movement_quality is None) == none_expected
     assert (o.mean_target_error_deg is None) == none_expected
     if not none_expected:
-        assert 0.0 <= o.target_accuracy <= 1.0
-        assert 0.0 <= o.movement_quality <= 1.0
-        assert o.mean_target_error_deg >= 0.0
+        assert o.target_accuracy is not None and 0.0 <= o.target_accuracy <= 1.0
+        assert o.movement_quality is not None and 0.0 <= o.movement_quality <= 1.0
+        assert o.mean_target_error_deg is not None and o.mean_target_error_deg >= 0.0
     assert o.completion_time_s >= 0.0
     assert (o.completion_time_s == 0.0) == none_expected
     assert 0.0 <= latent.fatigue_start <= latent.fatigue_end <= 1.0
@@ -170,8 +170,10 @@ def test_p1_larger_tolerance_changes_only_accuracy_and_never_lowers_it(profile_n
         for field in fields(SetObservation):
             if field.name != "target_accuracy":
                 assert getattr(narrow.observation, field.name) == getattr(wide.observation, field.name)
-        if narrow.observation.target_accuracy is not None:
-            assert wide.observation.target_accuracy >= narrow.observation.target_accuracy
+        narrow_accuracy = narrow.observation.target_accuracy
+        wide_accuracy = wide.observation.target_accuracy
+        if narrow_accuracy is not None:
+            assert wide_accuracy is not None and wide_accuracy >= narrow_accuracy
 
 
 @pytest.mark.parametrize("profile_name", PROFILE_NAMES)

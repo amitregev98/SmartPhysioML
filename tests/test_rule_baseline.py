@@ -119,12 +119,16 @@ def test_only_observable_fields_are_read_and_no_randomness_is_used() -> None:
             return {"completed": True, "target_accuracy": 0.95}[name]
 
     policy = RuleBasedPolicy(simulation_example_rule_config())
-    before = np.random.get_state()[1].copy()
+    state_before = np.random.get_state(legacy=True)
+    assert isinstance(state_before, tuple)  # legacy=True (the runtime default) returns the tuple form
+    before = state_before[1].copy()
     first = policy.propose(DifficultyState(2, 1, 1), permitted_mask((2, 1, 1)), Spy(), CONTEXT)
     second = policy.propose(DifficultyState(2, 1, 1), permitted_mask((2, 1, 1)), Spy(), CONTEXT)
     assert first is second is Action.INCREASE_ANGLE
     assert set(read) <= {"completed", "target_accuracy"}
-    assert (np.random.get_state()[1] == before).all()
+    state_after = np.random.get_state(legacy=True)
+    assert isinstance(state_after, tuple)
+    assert (state_after[1] == before).all()
     assert not hasattr(policy, "_rng")
 
 

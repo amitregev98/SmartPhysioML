@@ -12,6 +12,8 @@ Status values:
 > So no design decision is marked **Approved**. All decisions from the task brief
 > are **Preliminary** until checked against the specification (DEV-002). The only
 > Approved entries are the development-infrastructure decisions D-016 to D-019.
+> D-045 (QA-001) is Approved for the development-only tool installation and
+> Preliminary for its typing choices; it makes no design claim.
 
 | ID | Decision | Status | Source |
 |----|----------|--------|--------|
@@ -59,6 +61,7 @@ Status values:
 | D-042 | Metrics and statistics: reward-independent primary measures (completion, accuracy, quality, equal-weight difficulty index D), discounted return under the training reward, replicate as the unit of analysis, percentile bootstrap CIs with keyed generators, pre-registered verdict rules (H1, H2, H2b, H3), descriptive only | Proposed | DEV-008 |
 | D-043 | Code placement: evaluation and baselines in `backend/training/` (`evaluation.py`, `baselines.py`), `profile_at_session` in `backend/simulation/profiles.py`, analysis, CLI and standard-library SVG in `experiments/`; no backend module imports `experiments` (tested) | Proposed | DEV-008 |
 | D-044 | The pre-registered experiment uses the safety gate with level bounds only (no extra constraint); the SIM level-range gate stays a non-default sensitivity option (`--safety level-range`) | Proposed | DEV-008 |
+| D-045 | QA-001 static analysis: pyright 1.1.414 as a development-only tool (`pyrightconfig.json`, basic mode; not pinned in `requirements.txt`), plus the QA-001 typing choices (generic `_as_tuple`, `ParameterSet`, `TypeError` on unreachable `None` paths, pre-existing ignores deferred) | **Approved** for the tool installation only (project owner, 2026-12-05); **Preliminary** for the typing choices (Orchestrator gate, owner review pending) | QA-001 |
 
 > RES-002 notes (text only, statuses unchanged). **D-006:** the specification is
 > ambiguous about the decision step (per attempt, set or session); see
@@ -475,3 +478,44 @@ documented in `EXPERIMENTS.md`; its hypotheses and rules were fixed before the f
   level-range`, a non-default sensitivity option outside the pre-registered analysis).
 - **Consequences:** results describe an experiment without any extra safety constraint; no safety claim is
   made. Reversible.
+
+## Rationale for the decision made in QA-001 (mixed status)
+
+QA-001 is a maintenance task: it changed no formula, algorithm or experimental result (29 files in both
+runs; 28 are SHA-256 identical; the only differing file is `quick/timing.csv` (wall-clock timings), excluded by design).
+The plan-local labels D-1 to D-5 below are the numbering of `workflow/tasks/QA-001/PLAN.md`, not
+decision-log IDs.
+
+### D-045: Static analysis tool and QA-001 typing choices
+- **Context:** the editor (Pylance, basic mode) reported 104 errors in 21 files although the whole test
+  suite passed. Pylance cannot be run from the command line, so the same checker was needed as a
+  repeatable command.
+- **Decision (tool, Approved by the project owner, 2026-12-05):** install pyright 1.1.414 into the
+  existing `.venv` as a **development-only** static analysis tool. It is **not** pinned in
+  `requirements.txt` and **not** declared in `pyproject.toml`, because the product does not need it at run
+  time. Configuration: `pyrightconfig.json`, `basic` mode, covering `backend`, `experiments`, `tests`,
+  `scripts` and `.claude/hooks`. Command: `.venv\Scripts\python.exe -m pyright` (the module form is used
+  because `pyright.exe` is blocked by Windows Application Control; the policy was not circumvented).
+  Result: 104 errors before, 0 errors and 0 warnings after (71 files). On the baseline the Pyright and
+  Pylance sets were identical; Pylance itself was not re-run at the end.
+- **Decision (typing choices, Preliminary, Orchestrator gate, owner review pending):**
+  - D-1: pre-existing `# type: ignore[...]` comments are left in place and only audited. With
+    `enableTypeIgnoreComments` disabled on a scratch copy, 117 diagnostics on 89 distinct lines were hidden
+    behind 108 `# type: ignore` lines (26 diagnostics in production code, 91 in tests); none was a bug. Converting them is an optional follow-up.
+  - D-2: three unreachable `None` paths now raise `TypeError` (the exception class the code raised before)
+    instead of being filtered silently.
+  - D-3: `_as_tuple` in `backend/core/difficulty.py` is generic (`Iterable[_T] -> tuple[_T, ...]`), so the
+    plain `later > earlier` comparison is type-correct. `operator.gt` was tried first and still failed with
+    the current typeshed.
+  - D-4: `list[ParameterSet]` (from `_pytest.mark.structures`) for parametrize helpers, with narrowing in
+    the tests that read `ParameterSet.values`.
+  - D-5: the hook `.claude/hooks/enforce_file_ownership.py` is unchanged (the `sys.stderr.reconfigure`
+    diagnostic seen earlier did not reproduce in basic mode).
+  - Two narrow suppressions (S-1, S-2), both in negative tests with deliberately invalid input; nine
+    obsolete `# type: ignore` comments removed; no `Any`, `cast` or file-level directive added.
+- **Alternatives rejected:** pinning pyright in `requirements.txt` (a runtime dependency that is not one);
+  switching to strict mode or excluding files (would hide or inflate diagnostics); silencing with `Any` or
+  `cast`; converting all pre-existing ignores in this task (large, unrelated to the 104 diagnostics).
+- **Consequences:** one real latent bug fixed (`scripts/extract_docx_text.py` under `python -OO`,
+  regression test T-1 in `tests/test_qa001_regressions.py`). Reversible: the tool can be uninstalled and
+  `pyrightconfig.json` deleted without any effect on the product.

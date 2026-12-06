@@ -51,6 +51,7 @@
 | [GLOSSARY](GLOSSARY.md) | כשמונח לא ברור |
 | [DEVELOPMENT_JOURNAL](DEVELOPMENT_JOURNAL.md) | כדי להבין איך הפרויקט התפתח ולמה, משימה אחרי משימה |
 | [דוח אבן דרך 2](MILESTONE_2_REPORT.md) | סיכום אבן הדרך השנייה (נכתב על ידי ה-Orchestrator): מה נבנה, תוצאות, מה פתוח והצעד הבא |
+| [דוח QA-001](QA_001_REPORT.md) | משימת התחזוקה של בדיקת הטיפוסים הסטטית (pyright): מה נמצא, הסיווג, מה תוקן, ואיך חוזרים על הבדיקה (נכתב על ידי ה-Orchestrator) |
 | [MORNING_REPORT](MORNING_REPORT.md) | דוח אבן הדרך הראשונה בלבד (נכתב על ידי ה-Orchestrator, אינו מכסה את אבן הדרך השנייה) |
 
 ## 5. שלוש פקודות ראשונות
@@ -63,7 +64,7 @@
 .venv\Scripts\python.exe -m experiments.train_agent --agent q-learning --profile limited --episodes 100 --seed 2026
 ```
 
-1. `pytest`: כל הבדיקות עוברות (אזהרות נחשבות לשגיאות). המספר העדכני נמצא ב-[CURRENT_STATE](CURRENT_STATE.md).
+1. `pytest`: כל הבדיקות עוברות (אזהרות נחשבות לשגיאות). המספר העדכני נמצא ב-[CURRENT_STATE](CURRENT_STATE.md). בדיקת טיפוסים סטטית (כלי פיתוח בלבד, QA-001): `.venv\Scripts\python.exe -m pyright`, תוצאה צפויה 0 שגיאות.
 2. `demo_simulation`: מציג את מרחב המצבים, שער הבטיחות והמטופל המדומה (בלי סוכן לומד).
 3. `train_agent`: אימון קצר של Q-Learning מול מטופל מדומה, עם פלט שמסכם בלוקים של episodes. זו הדגמה, לא הערכה.
 

@@ -185,7 +185,7 @@ def evaluate_mine(profile_name: str, replicate: int, family: int, sessions: int,
     return run_metrics(logs)
 
 
-def train_mine(method: str, profile_name: str, replicate: int, episodes: int, reward: str = "default"):
+def train_mine(method: str, profile_name: str, replicate: int, episodes: int, reward: str = "default") -> QLearningAgent:
     """Train like PLAN 4.3 step 1 but in ONE run_training call (the plan says chunks are equivalent)."""
     seed = my_training_seed(PROFILE_NAMES.index(profile_name), replicate)
     patient_ss, exploration_ss, planning_ss = np.random.SeedSequence(seed).spawn(3)
@@ -288,9 +288,12 @@ def test_learner_final_evaluation_matches_my_retrained_greedy_policy(quick, meth
             mine = evaluate_mine(profile, replicate, 1, cfg.final_sessions, cfg.episodes, my_greedy(agent.q_table))
             assert_matches(row, mine)
             # the final greedy path, own derivation (masks = level bounds, lowest index on ties)
-            state, path = START, [START]
+            state: tuple[int, ...] = START
+            path: list[tuple[int, ...]] = [START]
             for _ in range(N_SETS - 1):
-                state = apply(state, my_greedy(agent.q_table)(state, None))
+                next_state = apply(state, my_greedy(agent.q_table)(state, None))
+                assert next_state is not None  # greedy policy only proposes allowed actions
+                state = next_state
                 path.append(state)
             assert row["greedy_path"] == ">".join(".".join(map(str, s)) for s in path)
 
@@ -327,6 +330,7 @@ def test_auc_is_the_mean_of_the_training_reward_curve_without_checkpoint_0(quick
 
 def test_evaluation_is_frozen_spy_agent_and_generator_states():
     agent = train_mine("dyna_q_n5", "fatigue_sensitive", 0, 15)
+    assert isinstance(agent, DynaQAgent)  # narrows for the Dyna-Q-only attributes read below
     def generator_states():
         # private attributes read only to prove the exploration and planning streams are untouched
         return (agent._rng.bit_generator.state, agent._planning_rng.bit_generator.state)
@@ -382,7 +386,8 @@ def test_profile_at_session_reproduces_the_capacity_formula(n):
             assert profile_at_session(p, n) == p
     for bad in (-1, True, 1.0):
         with pytest.raises((TypeError, ValueError)):
-            profile_at_session(base, bad)
+            # S-2: negative test; True and 1.0 are deliberately not ints and the call must raise.
+            profile_at_session(base, bad)  # pyright: ignore[reportArgumentType]
 
 
 # --- 5. invariants and statistics on the quick run ----------------------------------------------------

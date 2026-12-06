@@ -25,6 +25,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 
 from backend.core.actions import Action, difficulty_direction
 from backend.core.difficulty import DIMENSIONS, HARDER_DIRECTION, DifficultyConfig, DifficultyState
@@ -123,13 +124,18 @@ def session_metrics(
     tolerance_deg: list[float] = []
     for step in steps:
         observation = step.observation
-        done = observation.completed_repetitions  # type: ignore[attr-defined]
+        done = observation.completed_repetitions
         reps += done
-        required += observation.required_repetitions  # type: ignore[attr-defined]
+        required += observation.required_repetitions
         if done > 0:
+            accuracy = observation.target_accuracy
+            quality = observation.movement_quality
+            if accuracy is None or quality is None:
+                # Unreachable for simulator logs: repetitions performed imply both are defined.
+                raise TypeError("a set with completed repetitions must have target_accuracy and movement_quality")
             # accuracy = hits / done exactly, so round() recovers the integer number of hits.
-            hits += round(observation.target_accuracy * done)  # type: ignore[attr-defined]
-            quality_parts.append(observation.movement_quality * done)  # type: ignore[attr-defined]
+            hits += round(accuracy * done)
+            quality_parts.append(quality * done)
         settings = difficulty.settings_for(step.next_state)
         d_parts.append(difficulty_index(step.next_state, difficulty))
         for position, level in enumerate(step.next_state.as_tuple()):
@@ -143,7 +149,7 @@ def session_metrics(
     directions = [difficulty_direction(step.executed_action) for step in steps]
     returns = {}
     for name, reward_config in reward_configs.items():
-        rewards = [reward_for_step(s.observation, s.reward_outcome, reward_config).total for s in steps]  # type: ignore[arg-type]
+        rewards = [reward_for_step(s.observation, s.reward_outcome, reward_config).total for s in steps]
         discounted = [gamma**t * r for t, r in enumerate(rewards)]  # gamma^(t-1) with t = 1, 2, ...
         returns[name] = (math.fsum(rewards), math.fsum(discounted))
 
@@ -285,13 +291,13 @@ def episodes_to_level(curve: Mapping[int, float], level: float) -> int | None:
 # ----------------------------------------------------------------------------------------
 
 
-def clean_values(values: Sequence[float | None]) -> np.ndarray:
+def clean_values(values: Sequence[float | None] | NDArray[np.float64]) -> np.ndarray:
     """The defined values as a float array (None and NaN are dropped)."""
     return np.array([v for v in values if v is not None and not math.isnan(v)], dtype=np.float64)
 
 
 def bootstrap_ci(
-    values: Sequence[float | None], rng: np.random.Generator, resamples: int, level: float = BOOTSTRAP_LEVEL
+    values: Sequence[float | None] | NDArray[np.float64], rng: np.random.Generator, resamples: int, level: float = BOOTSTRAP_LEVEL
 ) -> tuple[float, float]:
     """Percentile bootstrap CI of the mean of the defined values.
 

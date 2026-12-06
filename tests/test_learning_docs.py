@@ -38,6 +38,7 @@ import re
 from pathlib import Path
 
 import pytest
+from _pytest.mark.structures import ParameterSet
 
 from tests.test_package_boundaries import FORBIDDEN_IMPORTS
 
@@ -362,7 +363,7 @@ def test_mermaid_validator_rejects_known_bad_samples(name: str) -> None:
     assert validate_mermaid(BAD_SAMPLES[name]), f"validator accepted a bad sample: {name}"
 
 
-def mermaid_cases() -> list[pytest.param]:
+def mermaid_cases() -> list[ParameterSet]:
     cases = []
     for path in learning_files():
         for language, lines, start in fenced_blocks(read(path)):
@@ -388,7 +389,7 @@ LINK_PATTERN = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
 TOKEN_RE = re.compile(r"^(?P<path>[\w./\-]+?)(?:::(?P<symbol>[\w.]+)|:(?P<first>\d+)(?:-(?P<last>\d+))?)?$")
 
 
-def file_params() -> list[pytest.param]:
+def file_params() -> list[ParameterSet]:
     return [pytest.param(path, id=path.name) for path in learning_files()]
 
 
@@ -699,7 +700,7 @@ def test_code_walkthrough_has_fourteen_steps() -> None:
     """CODE_WALKTHROUGH: exactly 14 `## שלב N:` sections, each with symbol, excerpt, input, output, hand-off."""
     text = read(LEARNING / "CODE_WALKTHROUGH.md")
     steps = [title for title in headings(text, 2) if title.startswith("שלב ")]
-    numbers = [int(re.match(r"שלב (\d+):", title).group(1)) for title in steps if re.match(r"שלב (\d+):", title)]
+    numbers = [int(match.group(1)) for title in steps if (match := re.match(r"שלב (\d+):", title))]
     assert numbers == list(range(1, 15)), steps
     body = prose_sections(text, 2)
     for title in steps:

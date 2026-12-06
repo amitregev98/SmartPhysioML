@@ -37,7 +37,7 @@ import numpy as np
 from backend.core.actions import Action
 from backend.core.difficulty import DifficultyConfig, DifficultyState, ExerciseSettings
 from backend.core.transitions import apply_action, valid_actions
-from backend.reward import RewardConfig, RewardOutcome, reward_for_step
+from backend.reward import ObservedSetPerformance, RewardConfig, RewardOutcome, reward_for_step
 from backend.rl.episode import StepOutcome, TerminationReason, TransitionResult, make_transition
 from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace, action_at, action_index, action_mask
 from backend.safety.constraints import SafetyContext
@@ -118,7 +118,7 @@ class HasObservation(Protocol):
     """A played set; the runner reads only its `observation`."""
 
     @property
-    def observation(self) -> object: ...
+    def observation(self) -> ObservedSetPerformance: ...
 
 
 class SessionPatient(Protocol):
@@ -144,7 +144,7 @@ class StepRecord:
     override_reasons: tuple[str, ...]
     next_state: DifficultyState
     next_state_index: int
-    observation: object  # observable result of set t+1 (kept for later analysis)
+    observation: ObservedSetPerformance  # observable result of set t+1 (kept for later analysis)
     reward_outcome: RewardOutcome
     reward: float
     terminal: bool
@@ -285,7 +285,7 @@ def run_episode(
     state = config.initial_state
     # Set 1: played at the initial difficulty. There is no decision before it, so nothing is learned.
     first = patient.perform_set(config.difficulty.settings_for(state))
-    if first.observation.early_termination:  # type: ignore[attr-defined]
+    if first.observation.early_termination:
         if config.epsilon_decay_trigger is EpsilonDecayTrigger.EVERY_EPISODE:
             agent.decay_epsilon()
         return EpisodeLog(episode=episode, first_set_quit=True, steps=())
@@ -313,11 +313,11 @@ def run_episode(
             config.difficulty,
             next_set_number=t + 1,
             sets_per_session=n_sets,
-            patient_stopped_early=observation.early_termination,  # type: ignore[attr-defined]
+            patient_stopped_early=observation.early_termination,
             safety_stop=stop,
         )
         outcome = reward_outcome_of(transition)
-        reward = reward_for_step(observation, outcome, config.reward).total  # type: ignore[arg-type]
+        reward = reward_for_step(observation, outcome, config.reward).total
 
         # Mask of the next state, exactly as the agent will see it at the next decision.
         # A terminal step has no next decision and no bootstrap, so it gets None.

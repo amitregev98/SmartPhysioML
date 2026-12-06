@@ -13,6 +13,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeGuard
 from xml.sax.saxutils import escape
 
 SYNTHETIC_NOTE = "SYNTHETIC - simulation only - not clinical"
@@ -45,7 +46,7 @@ class BarGroup:
     intervals: Sequence[tuple[float, float] | None] = ()
 
 
-def _finite(value: object) -> bool:
+def _finite(value: object) -> TypeGuard[float]:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
