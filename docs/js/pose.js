@@ -63,7 +63,8 @@ export function detectPose(detector, video, timestampMs) {
  * (they sometimes get confused with the front camera). Instead: "right arm" = the arm whose shoulder
  * is on the right side of the screen. In a mirror, that really is the user's right arm.
  *
- * Returns: { shoulder, elbow, wrist, hip, otherShoulder, visible }
+ * Returns: { shoulder, elbow, wrist, hip, otherShoulder, otherHip, visible }
+ * (otherHip is used only for movement quality; `visible` does not depend on it)
  */
 export function extractArm(landmarks, side, width, height) {
   const toScreen = (i) => ({
@@ -86,6 +87,7 @@ export function extractArm(landmarks, side, width, height) {
     wrist: toScreen(idx.wrist),
     hip: toScreen(idx.hip),
     otherShoulder: toScreen(other.shoulder),
+    otherHip: toScreen(other.hip),
   };
   arm.visible = [arm.shoulder, arm.elbow, arm.wrist, arm.hip].every(
     (p) => p.visibility >= MIN_VISIBILITY

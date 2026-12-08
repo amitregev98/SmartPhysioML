@@ -19,7 +19,7 @@
 import { createPoseDetector, detectPose, extractArm } from "./pose.js";
 import { shoulderElevation, PointSmoother, dist, hourToElevation } from "./geometry.js";
 import { drawMirroredVideo, drawArm, drawClock } from "./draw.js";
-import { Calibration, ClockExercise } from "./exercise.js";
+import { Calibration, ClockExercise, PHASE } from "./exercise.js";
 const MISS_TIME_MS = new ClockExercise("right").timeoutMs; // a missed repetition counts as the maximum time
 import { ANGLE, ZONE, REPS, angleDeg, toleranceDeg, repsOf, levelOf, LEVEL_MAX, zoneRadiusFraction, targetHour, normalizeState, SETS_PER_SESSION } from "./difficulty.js";
 import { decide } from "./adapt.js";
@@ -28,6 +28,7 @@ import * as data from "./data.js";
 import { say, unlock, onSay, NUMBER_WORDS, isMuted, setMuted } from "./voice.js";
 import { renderProgressInto, shareText, lastTrainedText, dayKey } from "./progress.js";
 import { keepScreenOn, allowScreenOff } from "./wakelock.js";
+import { QualityTracker, setQuality } from "./quality.js";
 
 const SETS = SETS_PER_SESSION; // from Model A (Python)
 const REST_SEC = 30;
@@ -68,7 +69,9 @@ const state = {
     wrist: new PointSmoother(0.6),
     hip: new PointSmoother(0.5),
     otherShoulder: new PointSmoother(0.5),
+    otherHip: new PointSmoother(0.5),
   },
+  quality: null,       // QualityTracker of the current session (movement quality, quality.js)
 };
 
 // =====================================================================
@@ -393,6 +396,7 @@ function setCameraUI(mode) {
 
 function startCalibration() {
   state.calibration = new Calibration();
+  state.quality = new QualityTracker(); // baseline posture is measured during calibration
   state.radius = null;
   Object.values(state.smooth).forEach((s) => s.reset());
   state.mode = "calibrating";
@@ -407,7 +411,7 @@ function startSet(now) {
     zoneFraction: zoneRadiusFraction(d),     // interpretation D1: r_z = 2·sin(τ/2) in arm lengths
     pickHour: () => targetHour(d, state.side), // Model A: all repetitions in a set use the same target angle
   });
-  state.setStats = { target: repsOf(d), done: 0, hits: 0, times: [], maxAngle: 0, totalMs: 0 };
+  state.setStats = { target: repsOf(d), done: 0, hits: 0, times: [], maxAngle: 0, totalMs: 0, qualities: [] };
   state.mode = "exercise";
   setCameraUI("exercise");
   $("cam-level").textContent = "Level " + levelOf(d);
@@ -461,6 +465,7 @@ function loop() {
 
 function runCalibration(arm, elevation, now, unit) {
   const res = state.calibration.update(arm, elevation, now);
+  if (res.progress > 0) state.quality.addBaseline(arm);
   drawArm(ctx, arm, unit);
   $("cam-warning").textContent = arm.visible ? "" : "Step back so your whole upper body is visible";
   $("chk-view").classList.toggle("ok", arm.visible);
@@ -469,6 +474,7 @@ function runCalibration(arm, elevation, now, unit) {
   $("calib-pct").textContent = Math.round(res.progress * 100) + "%";
 
   if (res.done) {
+    state.quality.finishBaseline();
     $("chk-len").classList.add("ok");
     $("calib-title").textContent = "You're all set";
     $("calib-sub").textContent = "Arm length measured. The clock is sized to your body.";
@@ -501,7 +507,14 @@ function runExercise(arm, elevation, now, unit, W, H) {
   const radius = state.radius;
 
   // Move to the next repetition when the arm is lowered — or via the safety net (RETURN_TIMEOUT_MS), even if the arm is not detected
+  // Movement quality: watch for compensation while the patient reaches (one spoken reminder per repetition)
+  if (arm.visible && ex.phase === PHASE.REACH) {
+    const q = state.quality.update(arm, ex.targetShownAt, now);
+    if (q.remind) say(q.remind);
+  }
+  const repKey = ex.targetShownAt;
   const rep = arm.visible ? ex.update(arm.wrist, elevation, center, radius, now) : null;
+  if (rep) rep.quality = state.quality.endRep(repKey);
   if (rep) onRep(rep);
   else if (ex.readyForNext(arm.visible ? elevation : Infinity, now)) {
     if (state.setStats.done >= state.setStats.target) { endSet(); return; }
@@ -544,6 +557,7 @@ function onRep(rep) {
   s.done++;
   s.maxAngle = Math.max(s.maxAngle, rep.maxElevation);
   s.totalMs += rep.hit ? rep.timeToReachMs : MISS_TIME_MS; // set time for the reward (T)
+  s.qualities.push(rep.quality ?? null); // movement quality of this repetition (null = not measured)
   if (rep.hit) { s.hits++; s.times.push(rep.timeToReachMs); say("Great reach!"); }
   else say("Lower your arm. Let's try the next one.");
   $("ex-reps").textContent = String(s.done);
@@ -563,6 +577,7 @@ function endSet() {
     avgTimeMs: s.times.length ? s.times.reduce((a, b) => a + b, 0) / s.times.length : null,
     maxAngle: s.maxAngle,
     totalTimeMs: s.totalMs,
+    quality: setQuality(s.qualities), // movement quality of the set (0–1, null = not measured)
   };
   state.session.sets.push(result);
   state.setStats.ended = true; // the set is closed — it won't count as a "partial set" on exit
@@ -570,7 +585,7 @@ function endSet() {
   let decision;
   if (learner) {
     // Dyna-Q: learns from this set (reward of the previous decision) and decides the next set. After the last set → null.
-    decision = learner.afterSet(observationOf({ difficulty: d, done: s.done, hits: s.hits, totalTimeMs: s.totalMs }));
+    decision = learner.afterSet(observationOf({ difficulty: d, done: s.done, hits: s.hits, totalTimeMs: s.totalMs, quality: result.quality }));
   } else if (state.session.sets.length < SETS) {
     decision = decide(d, { accuracy: result.successRate }); // fallback: the rule baseline
   }
@@ -586,7 +601,8 @@ function showRest(result, before, decision) {
   $("rest-eyebrow").textContent = `Set ${n} of ${SETS} complete`;
   $("rest-next").textContent = `until set ${n + 1}`;
   $("rest-success").textContent = `${result.hits} of ${result.reps} targets · ${Math.round(result.successRate * 100)}%`;
-  $("rest-time").textContent = result.avgTimeMs ? `Avg reach ${(result.avgTimeMs / 1000).toFixed(1)} s` : "No targets reached";
+  const reach = result.avgTimeMs ? `Avg reach ${(result.avgTimeMs / 1000).toFixed(1)} s` : "No targets reached";
+  $("rest-time").textContent = result.quality === null ? reach : `${reach} · Movement quality ${Math.round(result.quality * 100)}%`;
 
   const after = decision.next;
   // One row per difficulty dimension. The badge (Harder/Same/Easier) follows the levels themselves.
@@ -647,8 +663,8 @@ async function finishSession({ quit = false } = {}) {
   const finishedAll = ses.sets.length >= SETS;
   // Leaving before the session ends = PATIENT_QUIT: the agent learns that the last decision led to quitting (quit penalty)
   if (quit && !finishedAll && ses.learner) {
-    const p = partial || { done: 0, hits: 0, totalMs: 0 };
-    ses.learner.quit(observationOf({ difficulty: ses.difficulty, done: p.done, hits: p.hits, totalTimeMs: p.totalMs, quit: true }));
+    const p = partial || { done: 0, hits: 0, totalMs: 0, qualities: [] };
+    ses.learner.quit(observationOf({ difficulty: ses.difficulty, done: p.done, hits: p.hits, totalTimeMs: p.totalMs, quality: setQuality(p.qualities), quit: true }));
   }
 
   const reps = ses.sets.reduce((a, s) => a + s.reps, 0);
