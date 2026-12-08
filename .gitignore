@@ -1,0 +1,94 @@
+# =============================================================================
+# Adaptive Shoulder Rehabilitation - .gitignore
+# =============================================================================
+
+# --- Python bytecode / caches -------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# --- Packaging / build --------------------------------------------------------
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+pip-wheel-metadata/
+MANIFEST
+
+# --- Virtual environments -----------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+
+# --- Testing / coverage / type checking ---------------------------------------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# --- Notebooks ----------------------------------------------------------------
+.ipynb_checkpoints/
+
+# --- Secrets / local configuration --------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- IDE / OS local files -----------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Claude Code local settings -----------------------------------------------
+.claude/settings.local.json
+
+# --- Generated experiment outputs ---------------------------------------------
+# Experiment *code* in experiments/ is tracked; generated artefacts are not.
+results/*
+!results/.gitkeep
+experiments/**/outputs/
+experiments/**/runs/
+*.log
+*.npy
+*.npz
+*.pkl
+*.pickle
+
+# --- Private patient data (never commit) --------------------------------------
+data/
+patient_data/
+private/
+*.sqlite
+*.sqlite3
+*.db
+
+# --- Raw camera recordings / media --------------------------------------------
+recordings/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+
+# --- Reference documents (not published without permission) ------------------
+references/*
+!references/.gitkeep

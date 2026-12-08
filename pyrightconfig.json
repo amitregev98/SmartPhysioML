@@ -1,0 +1,8 @@
+{
+  "include": ["backend", "experiments", "tests", "scripts", ".claude/hooks"],
+  "exclude": ["**/__pycache__", ".venv", "results", "references"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "basic"
+}
