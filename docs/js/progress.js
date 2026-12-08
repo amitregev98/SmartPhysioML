@@ -1,10 +1,10 @@
 // =====================================================================
-// progress.js — תצוגת ההתקדמות של יד אחת
+// progress.js — progress view for one arm
 // ---------------------------------------------------------------------
-// אותה תצוגה משמשת בשני מקומות:
-//   • מסך Progress של המטופל
-//   • מסך המטופל אצל הפיזיותרפיסטית (קריאה בלבד)
-// מקבלת רשימת סשנים של יד אחת ומחזירה HTML. אין כאן לוגיקה של תרגיל.
+// The same view is used in two places:
+//   • the patient's Progress screen
+//   • the patient screen in the physiotherapist's view (read-only)
+// Takes the sessions of one arm and returns HTML. No exercise logic here.
 // =====================================================================
 
 const DAY = 24 * 3600 * 1000;
@@ -58,7 +58,7 @@ function chart(sessions) {
     <text x="44" y="162" text-anchor="middle">First</text><text x="296" y="162" text-anchor="middle">Latest</text></svg>`;
 }
 
-/** מצייר את כל ההתקדמות של יד אחת לתוך האלמנט el. */
+/** Renders the full progress of one arm into the element el. */
 export function renderProgressInto(el, sessions, today = new Date()) {
   if (!sessions.length) {
     el.innerHTML = `<div class="card"><div class="card-title">No sessions yet</div>
@@ -96,7 +96,7 @@ export function renderProgressInto(el, sessions, today = new Date()) {
     ${sessions.some((s) => s.sample) ? '<p class="fineprint">Includes sample data</p>' : ""}`;
 }
 
-/** טקסט הדוח לשיתוף (וואטסאפ, מייל וכו'). */
+/** Report text for sharing (WhatsApp, email, etc.). */
 export function shareText(name, bySide, today = new Date()) {
   const lines = [`SmartPhysio – Clock exercise report${name ? " for " + name : ""}`];
   for (const [side, sessions] of Object.entries(bySide)) {

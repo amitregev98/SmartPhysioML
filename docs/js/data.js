@@ -1,21 +1,21 @@
 // =====================================================================
-// data.js — כל העבודה מול Firebase: התחברות, פרופיל, סשנים, פיזיותרפיסטית
+// data.js — all Firebase work: sign-in, profile, sessions, physiotherapist
 // ---------------------------------------------------------------------
-// מבנה הנתונים ב-Firestore:
+// Firestore data model:
 //
-//   users/{uid}                     ← משתמש (מטופל או פיזיותרפיסטית)
+//   users/{uid}                     ← a user (patient or physiotherapist)
 //     name, email, role ("patient" | "physio"), createdAt
-//     arms: { right: true/false, left: true/false }     ← אילו ידיים בשיקום
-//     difficulty: { right: {...}, left: {...} }         ← מצב Model A נפרד לכל יד
-//     agent: { right: {...}, left: {...} }              ← (בהמשך) טבלת Q לכל יד
-//     therapistId, therapistName                        ← אם המטופל מחובר
-//     patientCode                                       ← (לפיזיותרפיסטית) הקוד שלה
+//     arms: { right: true/false, left: true/false }     ← which arms are in rehabilitation
+//     difficulty: { right: {...}, left: {...} }         ← a separate Model A state per arm
+//     therapistId, therapistName                        ← if the patient is connected
+//     patientCode                                       ← (physiotherapist) her patient code
 //
-//   users/{uid}/sessions/{id}       ← סשן אחד, של יד אחת
-//   codes/{code}                    ← קוד → איזו פיזיותרפיסטית
+//   users/{uid}/sessions/{id}       ← one session, of one arm
+//   users/{uid}/agents/{side}       ← the Dyna-Q agent of each arm (personal Q-table)
+//   codes/{code}                    ← code → which physiotherapist
 //
-// כללי האבטחה (firestore.rules) מבטיחים שכל אחד רואה רק את שלו,
-// ופיזיותרפיסטית רואה (קריאה בלבד) רק מטופלים שהתחברו אליה.
+// The security rules (firestore.rules) make sure everyone sees only their own data,
+// and a physiotherapist sees (read-only) only patients who connected to her.
 // =====================================================================
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -34,14 +34,14 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// ---------- התחברות ----------
+// ---------- Sign-in ----------
 export const onAuth = (fn) => onAuthStateChanged(auth, fn);
 export const currentUid = () => auth.currentUser && auth.currentUser.uid;
 export const logIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
 export const logOut = () => signOut(auth);
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
-/** הרשמה: יוצר משתמש + מסמך פרופיל. לפיזיותרפיסטית גם קוד מטופלים. */
+/** Sign-up: creates a user + profile document. A physiotherapist also gets a patient code. */
 export async function signUp({ name, email, password, role }) {
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   const uid = cred.user.uid;
@@ -50,7 +50,7 @@ export async function signUp({ name, email, password, role }) {
     createdAt: new Date().toISOString(),
     arms: { right: false, left: false },
     setupDone: role === "physio",
-    difficulty: { right: { ...INITIAL_STATE }, left: { ...INITIAL_STATE } }, // Model A, רמה נפרדת לכל יד
+    difficulty: { right: { ...INITIAL_STATE }, left: { ...INITIAL_STATE } }, // Model A, a separate level per arm
     therapistId: null,
     therapistName: null,
   };
@@ -62,15 +62,15 @@ export async function signUp({ name, email, password, role }) {
   return { uid, ...profile };
 }
 
-// ---------- פרופיל ----------
+// ---------- Profile ----------
 export async function loadProfile(uid) {
   const snap = await getDoc(doc(db, "users", uid));
   return snap.exists() ? { uid, ...snap.data() } : null;
 }
 export const updateMyProfile = (fields) => updateDoc(doc(db, "users", currentUid()), fields);
 
-// ---------- קוד פיזיותרפיסטית ----------
-const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // בלי 0/O ו-1/I/L שמתבלבלים
+// ---------- Physiotherapist code ----------
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L, which get confused
 function randomCode() {
   let s = "";
   for (let i = 0; i < 6; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
@@ -80,7 +80,7 @@ async function createPatientCode(uid, name) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomCode();
     const ref = doc(db, "codes", code);
-    if ((await getDoc(ref)).exists()) continue; // תפוס — מנסים קוד אחר
+    if ((await getDoc(ref)).exists()) continue; // taken — try another code
     await setDoc(ref, { therapistId: uid, therapistName: name });
     return code;
   }
@@ -91,7 +91,7 @@ export const normalizeCode = (raw) => {
   return s.length === 6 ? s.slice(0, 3) + "-" + s.slice(3) : null;
 };
 
-/** מטופל מתחבר לפיזיותרפיסטית לפי קוד. מחזיר את שמה. */
+/** A patient connects to a physiotherapist by code. Returns her name. */
 export async function connectTherapist(rawCode) {
   const code = normalizeCode(rawCode);
   if (!code) throw new Error("A code has 6 letters and numbers, like K7P-2QX.");
@@ -103,26 +103,35 @@ export async function connectTherapist(rawCode) {
 }
 export const disconnectTherapist = () => updateMyProfile({ therapistId: null, therapistName: null });
 
-// ---------- סשנים ----------
+// ---------- Sessions ----------
 export async function saveSession(session, difficultyAfter) {
   const uid = currentUid();
   await addDoc(collection(db, "users", uid, "sessions"), session);
   await updateDoc(doc(db, "users", uid), { [`difficulty.${session.side}`]: difficultyAfter });
 }
 
-/** כל הסשנים של משתמש (שלי, או של מטופל שלי), מהישן לחדש. */
+// ---------- Dyna-Q agent per arm ----------
+/** The arm's saved agent (or null if it has not trained yet / no permission). */
+export async function loadAgent(side, uid = currentUid()) {
+  const snap = await getDoc(doc(db, "users", uid, "agents", side));
+  return snap.exists() ? snap.data() : null;
+}
+export const saveAgent = (side, agentJson) =>
+  setDoc(doc(db, "users", currentUid(), "agents", side), { ...agentJson, side, updatedAt: new Date().toISOString() });
+
+/** All sessions of a user (mine, or my patient's), oldest first. */
 export async function loadSessions(uid = currentUid()) {
   const snap = await getDocs(query(collection(db, "users", uid, "sessions"), orderBy("date")));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// ---------- פיזיותרפיסטית ----------
+// ---------- Physiotherapist ----------
 export async function listMyPatients() {
   const snap = await getDocs(query(collection(db, "users"), where("therapistId", "==", currentUid())));
   return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
 }
 
-// ---------- נתוני דוגמה (להדגמה בלבד, מסומנים sample) ----------
+// ---------- Sample data (demo only, marked sample) ----------
 export async function addSampleHistory(side, today = new Date()) {
   const uid = currentUid();
   const angles = side === "left"

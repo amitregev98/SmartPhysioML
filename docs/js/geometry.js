@@ -1,34 +1,34 @@
 // =====================================================================
-// geometry.js — פונקציות מתמטיות טהורות (בלי מצלמה ובלי ציור)
+// geometry.js — pure math functions (no camera, no drawing)
 // ---------------------------------------------------------------------
-// כל הנקודות כאן הן בפיקסלים על המסך: {x, y}
-// שימי לב: במסך, ציר y גדל כלפי מטה (0 = למעלה).
+// All points here are screen pixels: {x, y}
+// Note: on screen, the y axis grows downwards (0 = top).
 // =====================================================================
 
-/** מרחק בין שתי נקודות (פיתגורס). */
+/** Distance between two points (Pythagoras). */
 export function dist(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 /**
- * הזווית (במעלות) בין שני וקטורים, בטווח 0–180.
- * משתמשים במכפלה סקלרית: cos(θ) = (v1·v2) / (|v1|·|v2|)
+ * The angle (degrees) between two vectors, in the range 0–180.
+ * Uses the dot product: cos(θ) = (v1·v2) / (|v1|·|v2|)
  */
 export function angleBetween(v1, v2) {
   const dot = v1.x * v2.x + v1.y * v2.y;
   const norms = Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y);
   if (norms === 0) return 0;
-  // Math.min/max מגנים משגיאות עיגול קטנות שיוצאות מהטווח [-1, 1]
+  // Math.min/max guard against small rounding errors outside [-1, 1]
   const cos = Math.max(-1, Math.min(1, dot / norms));
   return (Math.acos(cos) * 180) / Math.PI;
 }
 
 /**
- * זווית הרמת הכתף (Shoulder Elevation):
- * הזווית בין הגו (כתף ← אגן) לבין הזרוע (כתף ← שורש כף היד).
- *   0°   = יד צמודה לגוף, למטה
- *   90°  = יד אופקית לצד (כמו השעה 3 או 9)
- *   180° = יד ישרה למעלה (השעה 12)
+ * Shoulder elevation angle:
+ * the angle between the torso (shoulder → hip) and the arm (shoulder → wrist).
+ *   0°   = arm down, against the body
+ *   90°  = arm horizontal to the side (like 3 or 9 o'clock)
+ *   180° = arm straight up (12 o'clock)
  */
 export function shoulderElevation(shoulder, hip, wrist) {
   const trunk = { x: hip.x - shoulder.x, y: hip.y - shoulder.y };
@@ -37,35 +37,35 @@ export function shoulderElevation(shoulder, hip, wrist) {
 }
 
 /**
- * המיקום על המסך של מספר על השעון.
- * השעה 12 למעלה, 3 מימין, 6 למטה, 9 משמאל.
- * כל שעה = 30 מעלות (360 / 12).
+ * Screen position of a number on the clock.
+ * 12 at the top, 3 on the right, 6 at the bottom, 9 on the left.
+ * Each hour = 30 degrees (360 / 12).
  */
 export function clockPosition(center, radius, hour) {
   const theta = ((hour % 12) * 30 * Math.PI) / 180;
   return {
     x: center.x + radius * Math.sin(theta),
-    y: center.y - radius * Math.cos(theta), // מינוס כי y גדל כלפי מטה
+    y: center.y - radius * Math.cos(theta), // minus because y grows downwards
   };
 }
 
 /**
- * כמה מעלות הרמת כתף צריך כדי להגיע לשעה מסוימת.
- * יד ימין (בצד ימין של המסך): 12→180°, 1→150°, 2→120°, 3→90°, 4→60°, 5→30°
- * יד שמאל (בצד שמאל של המסך): 12→180°, 11→150°, 10→120°, 9→90°, 8→60°, 7→30°
+ * Shoulder elevation needed to reach a given hour.
+ * Right arm (right side of the screen): 12→180°, 1→150°, 2→120°, 3→90°, 4→60°, 5→30°
+ * Left arm (left side of the screen): 12→180°, 11→150°, 10→120°, 9→90°, 8→60°, 7→30°
  */
 export function hourToElevation(hour, side) {
-  const h = hour % 12; // 12 הופך ל-0
+  const h = hour % 12; // 12 becomes 0
   if (side === "right") return 180 - h * 30;
   return h === 0 ? 180 : (h - 6) * 30;
 }
 
-/** השעות שהיד המתאמנת יכולה להגיע אליהן (חצי השעון בצד שלה). */
+/** Hours the exercising arm can reach (the half of the clock on its side). */
 export function reachableHours(side) {
   return side === "right" ? [5, 4, 3, 2, 1, 12] : [7, 8, 9, 10, 11, 12];
 }
 
-/** חציון של מערך מספרים — עמיד יותר מממוצע לרעש של המצלמה. */
+/** Median of an array of numbers — more robust to camera noise than the mean. */
 export function median(values) {
   if (values.length === 0) return 0;
   const s = [...values].sort((a, b) => a - b);
@@ -74,9 +74,9 @@ export function median(values) {
 }
 
 /**
- * החלקה (Exponential Moving Average) של נקודה.
- * המצלמה "רועדת" מעט מפריים לפריים; ההחלקה מייצבת את השעון והשלד.
- * alpha קרוב ל-1 = מגיב מהר, alpha קרוב ל-0 = חלק מאוד אבל איטי.
+ * Point smoothing (Exponential Moving Average).
+ * The camera jitters slightly from frame to frame; smoothing stabilises the clock and skeleton.
+ * alpha near 1 = responsive, alpha near 0 = very smooth but slow.
  */
 export class PointSmoother {
   constructor(alpha = 0.5) {

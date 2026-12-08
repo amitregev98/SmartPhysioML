@@ -1,7 +1,7 @@
 // =====================================================================
-// draw.js — כל הציור על ה-canvas: וידאו, שלד, שעון ומטרה
+// draw.js — all canvas drawing: video, skeleton, clock and target
 // ---------------------------------------------------------------------
-// אין כאן לוגיקה של התרגיל — רק "איך זה נראה".
+// No exercise logic here — only how things look.
 // =====================================================================
 
 import { clockPosition, reachableHours } from "./geometry.js";
@@ -17,7 +17,7 @@ const COLORS = {
   miss: "#F87171",
 };
 
-/** מצייר את פריים המצלמה כ"מראה" (הפוך ימין-שמאל). */
+/** Draws the camera frame as a mirror (flipped left-right). */
 export function drawMirroredVideo(ctx, video, width, height) {
   ctx.save();
   ctx.translate(width, 0);
@@ -26,7 +26,7 @@ export function drawMirroredVideo(ctx, video, width, height) {
   ctx.restore();
 }
 
-/** מצייר את היד: כתף → מרפק → שורש כף יד, וגם קו הגו (כתף → אגן). */
+/** Draws the arm: shoulder → elbow → wrist, plus the torso line (shoulder → hip). */
 export function drawArm(ctx, arm, unit) {
   ctx.lineWidth = unit * 0.8;
   ctx.strokeStyle = COLORS.skeleton;
@@ -48,22 +48,22 @@ export function drawArm(ctx, arm, unit) {
 }
 
 /**
- * מצייר את השעון סביב הכתף.
- * @param center   מרכז השעון (הכתף)
- * @param radius   רדיוס (אורך הזרוע)
- * @param side     "right" / "left" — המספרים בצד הזה מודגשים
- * @param target   { hour, zoneRadius, state, holdProgress } או null
- * @param unit     יחידת גודל יחסית למסך (לעובי קווים וגודל טקסט)
+ * Draws the clock around the shoulder.
+ * @param center   clock centre (the shoulder)
+ * @param radius   radius (arm length)
+ * @param side     "right" / "left" — numbers on this side are highlighted
+ * @param target   { hour, zoneRadius, state, holdProgress } or null
+ * @param unit     size unit relative to the screen (line width and text size)
  */
 export function drawClock(ctx, center, radius, side, target, unit) {
-  // המעגל עצמו
+  // The circle itself
   ctx.beginPath();
   ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
   ctx.lineWidth = unit * 0.45;
   ctx.strokeStyle = COLORS.ring;
   ctx.stroke();
 
-  // אזור המטרה: כתום = להגיע, ירוק = הצלחה, אדום = פספוס
+  // Target zone: orange = reach, green = success, red = miss
   if (target) {
     const p = clockPosition(center, radius, target.hour);
     const color =
@@ -76,7 +76,7 @@ export function drawClock(ctx, center, radius, side, target, unit) {
     ctx.strokeStyle = color;
     ctx.stroke();
 
-    // טבעת "החזקה" שמתמלאת בירוק
+    // "Hold" ring that fills in green
     if (target.state === "hold") {
       ctx.beginPath();
       ctx.arc(
@@ -91,12 +91,12 @@ export function drawClock(ctx, center, radius, side, target, unit) {
     }
   }
 
-  // 12 המספרים
+  // The 12 numbers
   const active = new Set(reachableHours(side));
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (let hour = 1; hour <= 12; hour++) {
-    // המספרים יושבים מעט מחוץ למעגל, והמטרה עצמה על המעגל
+    // Numbers sit slightly outside the circle; the target itself is on the circle
     const p = clockPosition(center, radius + unit * 5.5, hour);
     const isTarget = target && target.hour === hour;
     ctx.font = `800 ${unit * (isTarget ? 5.5 : 3.6)}px Manrope, system-ui, sans-serif`;

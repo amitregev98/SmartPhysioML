@@ -1,32 +1,35 @@
 // =====================================================================
-// main.js — "המנצח": מנהל את המסכים, החשבונות ומהלך הסשן
+// main.js — the "conductor": manages screens, accounts and the session flow
 // ---------------------------------------------------------------------
-// כניסה:
-//   Log in / Create account → (מטופל חדש) Setup → Home
-//   פיזיותרפיסטית → Patients → Patient detail
+// Sign-in:
+//   Log in / Create account → (new patient) Setup → Home
+//   Physiotherapist → Patients → Patient detail
 //
-// סשן (של יד אחת):
-//   Home → כיול → ספירה 3-2-1 → סט 1 → מנוחה (+ החלטת התאמה) → … → סט 5 → סיכום → נשמר ב-Firebase
+// Session (one arm):
+//   Home → calibration → 3-2-1 countdown → set 1 → rest (+ adaptation decision) → … → set 5 → summary → saved to Firebase
 //
-// בכל פריים במצלמה (כ-30 פעמים בשנייה):
-//   1. MediaPipe מזהה את השלד              (pose.js)
-//   2. מחלצים את היד המתאמנת ומחליקים רעש  (pose.js, geometry.js)
-//   3. מחשבים זווית כתף                    (geometry.js)
-//   4. מעדכנים כיול / תרגיל                (exercise.js)
-//   5. מציירים                              (draw.js)
+// On every camera frame (about 30 times per second):
+//   1. MediaPipe detects the skeleton              (pose.js)
+//   2. Extract the exercising arm and smooth noise (pose.js, geometry.js)
+//   3. Compute the shoulder angle                  (geometry.js)
+//   4. Update calibration / exercise               (exercise.js)
+//   5. Draw                                        (draw.js)
 // =====================================================================
 
 import { createPoseDetector, detectPose, extractArm } from "./pose.js";
 import { shoulderElevation, PointSmoother, dist, hourToElevation } from "./geometry.js";
 import { drawMirroredVideo, drawArm, drawClock } from "./draw.js";
 import { Calibration, ClockExercise } from "./exercise.js";
+const MISS_TIME_MS = new ClockExercise("right").timeoutMs; // a missed repetition counts as the maximum time
 import { ANGLE, ZONE, REPS, angleDeg, toleranceDeg, repsOf, levelOf, LEVEL_MAX, zoneRadiusFraction, targetHour, normalizeState, SETS_PER_SESSION } from "./difficulty.js";
 import { decide } from "./adapt.js";
+import { loadPrior, makeAgent, SessionLearner, observationOf } from "./learner.js";
 import * as data from "./data.js";
 import { say, unlock, onSay, NUMBER_WORDS, isMuted, setMuted } from "./voice.js";
 import { renderProgressInto, shareText, lastTrainedText, dayKey } from "./progress.js";
+import { keepScreenOn, allowScreenOff } from "./wakelock.js";
 
-const SETS = SETS_PER_SESSION; // מגיע מ-Model A (Python)
+const SETS = SETS_PER_SESSION; // from Model A (Python)
 const REST_SEC = 30;
 const SIDES = ["right", "left"];
 const SIDE_NAME = { right: "Right arm", left: "Left arm" };
@@ -34,16 +37,16 @@ const SIDE_NAME = { right: "Right arm", left: "Left arm" };
 const $ = (id) => document.getElementById(id);
 const ctx = $("canvas").getContext("2d");
 
-// ---------- מצב האפליקציה ----------
+// ---------- App state ----------
 const state = {
-  user: null,          // הפרופיל של המשתמש המחובר (מ-Firestore)
+  user: null,          // the signed-in user's profile (from Firestore)
   signingUp: false,
   signupRole: "patient",
   setupArm: "both",
-  sessions: { right: [], left: [] }, // הסשנים שלי, לפי יד
+  sessions: { right: [], left: [] }, // my sessions, by arm
   progArm: "right",
-  patients: [],        // (פיזיותרפיסטית) המטופלים שלי + הסשנים שלהם
-  pd: null,            // (פיזיותרפיסטית) המטופל שפתוח עכשיו
+  patients: [],        // (physiotherapist) my patients + their sessions
+  pd: null,            // (physiotherapist) the patient currently open
   pdArm: "right",
 
   side: "right",
@@ -68,7 +71,7 @@ const state = {
 };
 
 // =====================================================================
-// כלים קטנים
+// Small helpers
 // =====================================================================
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -97,12 +100,12 @@ function authMessage(err) {
   return (err && err.message) || "Something went wrong. Try again.";
 }
 
-// כל משפט שנאמר בקול מוצג גם ככיתוב
+// Every spoken sentence is also shown as a caption
 onSay((text) => document.querySelectorAll(".voice-text").forEach((el) => (el.textContent = `“${text}”`)));
-try { if (localStorage.getItem("smartphysio.voice") === "off") setMuted(true); } catch { /* אין אחסון */ }
+try { if (localStorage.getItem("smartphysio.voice") === "off") setMuted(true); } catch { /* no storage */ }
 
 // =====================================================================
-// ניווט בין מסכים
+// Screen navigation
 // =====================================================================
 const SCREENS = ["login", "signup", "setup", "home", "camera", "rest", "summary", "progress", "settings", "patients", "patient"];
 function show(name) {
@@ -116,10 +119,10 @@ document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
 
 // =====================================================================
-// כניסה / הרשמה
+// Log in / sign up
 // =====================================================================
 data.onAuth(async (fbUser) => {
-  if (state.signingUp) return; // ההרשמה מטפלת בניווט בעצמה
+  if (state.signingUp) return; // sign-up handles navigation itself
   if (!fbUser) { state.user = null; show("login"); return; }
   busy(true);
   try {
@@ -192,7 +195,7 @@ $("signup-form").addEventListener("submit", async (e) => {
   }
 });
 
-// ---------- הגדרה ראשונה של מטופל ----------
+// ---------- First-time patient setup ----------
 document.querySelectorAll("[data-setup-arm]").forEach((b) => b.addEventListener("click", () => {
   state.setupArm = b.dataset.setupArm;
   document.querySelectorAll("[data-setup-arm]").forEach((x) => {
@@ -225,7 +228,7 @@ $("btn-setup-done").addEventListener("click", () => finishSetup(true));
 $("btn-setup-skip").addEventListener("click", () => finishSetup(false));
 
 // =====================================================================
-// HOME (מטופל)
+// HOME (patient)
 // =====================================================================
 function renderHome() {
   const u = state.user;
@@ -236,7 +239,7 @@ function renderHome() {
 
   const sides = rehabSides(u);
   if (!sides.includes(state.side)) {
-    // ברירת מחדל: יד שעוד לא תורגלה היום
+    // default: an arm not yet trained today
     const today = dayKey(new Date());
     state.side = sides.find((s) => !state.sessions[s].some((x) => dayKey(new Date(x.date)) === today)) || sides[0] || "right";
   }
@@ -257,21 +260,25 @@ function renderHome() {
 $("btn-start").addEventListener("click", beginSession);
 
 async function beginSession() {
-  unlock(); // מאפשר דיבור באייפון — חייב לקרות בתוך לחיצה
+  unlock(); // enables speech on iPhone — must happen inside a tap
+  keepScreenOn(); // the screen won't turn off mid-exercise
   $("start-status").textContent = "";
   busy(true, "Loading camera and pose model…");
   try {
     if (!state.detector) state.detector = await createPoseDetector();
     await startCamera();
   } catch (err) {
+    allowScreenOff();
     busy(false);
     $("start-status").textContent = explainError(err);
     console.error(err);
     return;
   }
+  const learner = await prepareLearner(state.side);
   busy(false);
 
   state.session = {
+    learner,
     side: state.side,
     startedAt: Date.now(),
     difficulty: { ...diffOf(state.user, state.side) },
@@ -281,6 +288,24 @@ async function beginSession() {
   show("camera");
   startCalibration();
   requestAnimationFrame(loop);
+}
+
+/**
+ * The arm's agent: Dyna-Q with Model B. Loaded from Firebase if the patient has trained before,
+ * otherwise starts from the table pre-trained in simulation. If anything fails (no network / permissions),
+ * the session continues with the rule baseline — the patient is never stuck.
+ */
+async function prepareLearner(side) {
+  try {
+    if (!state.prior) state.prior = await loadPrior();
+    let saved = null;
+    try { saved = await data.loadAgent(side); } catch (err) { console.warn("agent not loaded, starting from the prior", err); }
+    const agent = makeAgent(saved, state.prior);
+    return new SessionLearner(agent, diffOf(state.user, side), SETS);
+  } catch (err) {
+    console.error("Dyna-Q unavailable, using the rule baseline", err);
+    return null;
+  }
 }
 
 async function startCamera() {
@@ -304,10 +329,10 @@ function explainError(err) {
 }
 
 // =====================================================================
-// CAMERA — כיול, ספירה ותרגיל
+// CAMERA — calibration, countdown and exercise
 // =====================================================================
 $("btn-exit").addEventListener("click", () => {
-  if (state.session && state.session.sets.length > 0) finishSession();
+  if (state.session && state.session.sets.length > 0) finishSession({ quit: true });
   else { stopAll(); show("home"); }
 });
 $("btn-mute").addEventListener("click", () => {
@@ -318,6 +343,7 @@ $("btn-mute").addEventListener("click", () => {
 
 function stopAll() {
   state.mode = "idle";
+  allowScreenOff();
   clearInterval(state.restTimer);
   stopCamera();
 }
@@ -346,10 +372,10 @@ function startCalibration() {
 function startSet(now) {
   const d = state.session.difficulty;
   state.exercise = new ClockExercise(state.side, {
-    zoneFraction: zoneRadiusFraction(d),     // פרשנות D1: r_z = 2·sin(τ/2) באורכי זרוע
-    pickHour: () => targetHour(d, state.side), // Model A: כל החזרות בסט באותה זווית יעד
+    zoneFraction: zoneRadiusFraction(d),     // interpretation D1: r_z = 2·sin(τ/2) in arm lengths
+    pickHour: () => targetHour(d, state.side), // Model A: all repetitions in a set use the same target angle
   });
-  state.setStats = { target: repsOf(d), done: 0, hits: 0, times: [], maxAngle: 0 };
+  state.setStats = { target: repsOf(d), done: 0, hits: 0, times: [], maxAngle: 0, totalMs: 0 };
   state.mode = "exercise";
   setCameraUI("exercise");
   $("cam-level").textContent = "Level " + levelOf(d);
@@ -362,7 +388,7 @@ function startSet(now) {
   say("Reach to " + NUMBER_WORDS[state.exercise.hour % 12] + ".");
 }
 
-// ---------- הלולאה הראשית ----------
+// ---------- Main loop ----------
 function loop() {
   if (state.mode === "idle" || state.mode === "rest") return;
   requestAnimationFrame(loop);
@@ -374,10 +400,10 @@ function loop() {
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const unit = Math.min(W, H) / 100;
 
-  const now = Math.max(performance.now(), state.lastTimestamp + 1); // MediaPipe דורש זמנים עולים
+  const now = Math.max(performance.now(), state.lastTimestamp + 1); // MediaPipe requires increasing timestamps
   state.lastTimestamp = now;
 
-  // 1. זיהוי + מדידת זמן עיבוד (מדד הצלחה: פחות מ-100ms)
+  // 1. Detection + processing time (success metric: under 100 ms)
   const t0 = performance.now();
   const landmarks = detectPose(state.detector, video, now);
   const took = performance.now() - t0;
@@ -387,12 +413,12 @@ function loop() {
   drawMirroredVideo(ctx, video, W, H);
   if (!landmarks) { $("cam-warning").textContent = "Step into view of the camera"; return; }
 
-  // 2. היד המתאמנת אחרי החלקה
+  // 2. The exercising arm after smoothing
   const raw = extractArm(landmarks, state.side, W, H);
   const arm = { visible: raw.visible };
   for (const key of Object.keys(state.smooth)) arm[key] = state.smooth[key].update(raw[key]);
 
-  // 3. זווית
+  // 3. Angle
   const elevation = shoulderElevation(arm.shoulder, arm.hip, arm.wrist);
 
   if (state.mode === "calibrating") runCalibration(arm, elevation, now, unit);
@@ -419,7 +445,7 @@ function runCalibration(arm, elevation, now, unit) {
     say("Get ready. Three, two, one.");
   } else {
     $("calib-title").textContent = "Hold still";
-    // בזמן המדידה מציגים הסבר קבוע; אם משהו לא תקין — את ההודעה של הכיול
+    // while measuring, show a fixed explanation; if something is wrong, show the calibration message
     $("calib-sub").textContent = res.progress > 0 ? "Stand in view with your arm relaxed at your side." : res.message;
   }
 }
@@ -435,27 +461,27 @@ function runExercise(arm, elevation, now, unit, W, H) {
   const ex = state.exercise;
   const { armToShoulderRatio } = state.calibration.result;
 
-  // השעון: מרכז בכתף, רדיוס = אורך הזרוע (מתעדכן לפי רוחב הכתפיים הנוכחי)
+  // The clock: centred on the shoulder, radius = arm length (updated from the current shoulder width)
   const center = arm.shoulder;
   const target = armToShoulderRatio * dist(arm.shoulder, arm.otherShoulder);
   state.radius = state.radius === null ? target : state.radius + 0.1 * (target - state.radius);
   const radius = state.radius;
 
-  if (arm.visible) {
-    const rep = ex.update(arm.wrist, elevation, center, radius, now);
-    if (rep) onRep(rep);
-    else if (ex.readyForNext(elevation, now)) {
-      if (state.setStats.done >= state.setStats.target) { endSet(); return; }
-      ex.start(now);
-      say("Reach to " + NUMBER_WORDS[ex.hour % 12] + ".");
-    }
+  // Move to the next repetition when the arm is lowered — or via the safety net (RETURN_TIMEOUT_MS), even if the arm is not detected
+  const rep = arm.visible ? ex.update(arm.wrist, elevation, center, radius, now) : null;
+  if (rep) onRep(rep);
+  else if (ex.readyForNext(arm.visible ? elevation : Infinity, now)) {
+    if (state.setStats.done >= state.setStats.target) { endSet(); return; }
+    const byTimeout = ex.returnTimedOut(now);
+    ex.start(now);
+    say((byTimeout ? "Let's try the next one. " : "") + "Reach to " + NUMBER_WORDS[ex.hour % 12] + ".");
   }
 
   const view = ex.targetView(radius, now);
   drawClock(ctx, center, radius, state.side, view, unit);
   drawArm(ctx, arm, unit);
 
-  // לוח התחתון: הוראה גדולה + חזרות + זווית
+  // Bottom panel: large instruction + repetitions + angle
   const goal = hourToElevation(ex.hour, state.side);
   const prompts = { reach: `Reach to ${ex.hour}`, hold: "Hold it…", done: "Great reach!", miss: "Lower your arm" };
   let prompt = prompts[view.state];
@@ -466,13 +492,13 @@ function runExercise(arm, elevation, now, unit, W, H) {
   $("ex-angle").textContent = Math.round(elevation) + "°";
   $("ex-angle").classList.toggle("near", Math.abs(elevation - goal) < 8);
 
-  // אזהרה אם השעון יוצא מהחלק הנראה של המסך
+  // Warning if the clock goes outside the visible part of the screen
   const vis = visibleArea(W, H);
   const out = center.x - radius < vis.x || center.x + radius > vis.x + vis.w || center.y - radius < vis.y;
   $("cam-warning").textContent = !arm.visible ? "Keep your whole arm in view" : out ? "Take a step back so the clock fits" : "";
 }
 
-/** ה-canvas מוצג ב-"cover", אז חלק מהתמונה נחתך. מחשב מה באמת נראה. */
+/** The canvas is shown with "cover", so part of the image is cropped. Computes what is actually visible. */
 function visibleArea(W, H) {
   const c = $("canvas");
   const scale = Math.max(c.clientWidth / W, c.clientHeight / H);
@@ -484,13 +510,14 @@ function onRep(rep) {
   const s = state.setStats;
   s.done++;
   s.maxAngle = Math.max(s.maxAngle, rep.maxElevation);
+  s.totalMs += rep.hit ? rep.timeToReachMs : MISS_TIME_MS; // set time for the reward (T)
   if (rep.hit) { s.hits++; s.times.push(rep.timeToReachMs); say("Great reach!"); }
   else say("Lower your arm. Let's try the next one.");
   $("ex-reps").textContent = String(s.done);
 }
 
 // =====================================================================
-// סוף סט → החלטת התאמה → מנוחה
+// End of set → adaptation decision → rest
 // =====================================================================
 function endSet() {
   const s = state.setStats;
@@ -499,16 +526,24 @@ function endSet() {
     difficulty: { ...d },
     reps: s.done,
     hits: s.hits,
-    successRate: s.done ? s.hits / s.done : 0, // = target accuracy ב-Reward של עמית
+    successRate: s.done ? s.hits / s.done : 0, // = target accuracy in the backend's reward
     avgTimeMs: s.times.length ? s.times.reduce((a, b) => a + b, 0) / s.times.length : null,
     maxAngle: s.maxAngle,
+    totalTimeMs: s.totalMs,
   };
   state.session.sets.push(result);
-  const decision = decide(d, { accuracy: result.successRate });
+  state.setStats.ended = true; // the set is closed — it won't count as a "partial set" on exit
+  const learner = state.session.learner;
+  let decision;
+  if (learner) {
+    // Dyna-Q: learns from this set (reward of the previous decision) and decides the next set. After the last set → null.
+    decision = learner.afterSet(observationOf({ difficulty: d, done: s.done, hits: s.hits, totalTimeMs: s.totalMs }));
+  } else if (state.session.sets.length < SETS) {
+    decision = decide(d, { accuracy: result.successRate }); // fallback: the rule baseline
+  }
+  if (!decision) { finishSession(); return; }
   state.session.decisions.push(decision);
   state.session.difficulty = decision.next;
-
-  if (state.session.sets.length >= SETS) { finishSession(); return; }
   showRest(result, d, decision);
 }
 
@@ -521,7 +556,7 @@ function showRest(result, before, decision) {
   $("rest-time").textContent = result.avgTimeMs ? `Avg reach ${(result.avgTimeMs / 1000).toFixed(1)} s` : "No targets reached";
 
   const after = decision.next;
-  // שורה לכל מימד של רמת הקושי. התגית (Harder/Same/Easier) נקבעת לפי הרמות עצמן.
+  // One row per difficulty dimension. The badge (Harder/Same/Easier) follows the levels themselves.
   const row = (label, a, b) =>
     `<div class="adapt-row"><div>${label}</div><div class="val">${a !== b ? `<s>${a}</s> → ${b}` : b}</div><span class="badge"></span></div>`;
   $("adapt-rows").innerHTML =
@@ -545,8 +580,8 @@ function showRest(result, before, decision) {
 }
 
 /**
- * התגית בכל שורה (Harder / Same / Easier) לפי הפעולה שבוצעה בפועל.
- * הכיוון מגיע מ-Model A: ב-INCREASE_ZONE האזור גדל, ולכן התרגיל קל יותר.
+ * The badge in each row (Harder / Same / Easier), from the action actually executed.
+ * The direction comes from Model A: INCREASE_ZONE enlarges the zone, so the exercise gets easier.
  */
 function setBadges(executed) {
   const dims = [ANGLE, ZONE, REPS];
@@ -566,15 +601,22 @@ function resumeAfterRest() {
   requestAnimationFrame(loop);
 }
 $("btn-skip").addEventListener("click", resumeAfterRest);
-$("btn-finish").addEventListener("click", finishSession);
+$("btn-finish").addEventListener("click", () => finishSession({ quit: true }));
 
 // =====================================================================
-// סיכום ושמירה
+// Summary and saving
 // =====================================================================
-async function finishSession() {
+async function finishSession({ quit = false } = {}) {
   const ses = state.session;
+  const partial = state.setStats && !state.setStats.ended ? state.setStats : null; // a set that started and did not finish
   stopAll();
   if (!ses || ses.sets.length === 0) { show("home"); return; }
+  const finishedAll = ses.sets.length >= SETS;
+  // Leaving before the session ends = PATIENT_QUIT: the agent learns that the last decision led to quitting (quit penalty)
+  if (quit && !finishedAll && ses.learner) {
+    const p = partial || { done: 0, hits: 0, totalMs: 0 };
+    ses.learner.quit(observationOf({ difficulty: ses.difficulty, done: p.done, hits: p.hits, totalTimeMs: p.totalMs, quit: true }));
+  }
 
   const reps = ses.sets.reduce((a, s) => a + s.reps, 0);
   const hits = ses.sets.reduce((a, s) => a + s.hits, 0);
@@ -593,14 +635,21 @@ async function finishSession() {
     maxAngle,
     level: levelOf(ses.sets[ses.sets.length - 1].difficulty),
     setResults: ses.sets.map((s) => ({ ...s })),
+    completed: finishedAll,
     decisions: ses.decisions.map((d) => ({
       policy: d.policy, proposed: d.proposed.name, executed: d.executed.name,
       overridden: d.overridden, reason: d.reason, next: d.next,
+      ...(d.performance ? { performance: d.performance, explored: d.explored, stateIndex: d.stateIndex } : {}),
     })),
+    ...(ses.learner ? { learning: ses.learner.log } : {}),
   };
-  // שמירה ב-Firebase: הסשן + רמת הקושי החדשה של היד (הסשן הבא ממשיך ממנה)
+  // Save to Firebase: the session + the arm's new difficulty (the next session continues from it)
   try {
     await data.saveSession(record, ses.difficulty);
+    if (ses.learner) {
+      try { await data.saveAgent(ses.side, ses.learner.agent.toJSON()); }
+      catch (err) { console.warn("agent not saved (check the Firestore rules for /agents)", err); }
+    }
     state.user.difficulty = { ...state.user.difficulty, [ses.side]: ses.difficulty };
     state.sessions[ses.side].push(record);
   } catch (err) {
@@ -608,7 +657,7 @@ async function finishSession() {
     toast("Couldn't save this session. Check your connection.");
   }
 
-  // מסך הסיכום
+  // Summary screen
   const p = Math.round(success * 100);
   $("sum-meta").textContent = `${ses.side === "left" ? "Left" : "Right"} arm · Clock exercise · ${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, "0")}`;
   $("sum-pct").textContent = p + "%";
@@ -634,7 +683,7 @@ async function finishSession() {
 }
 
 // =====================================================================
-// PROGRESS (מטופל)
+// PROGRESS (patient)
 // =====================================================================
 function armSegmented(el, sides, current, onPick) {
   el.innerHTML = sides.length < 2 ? "" : sides.map((s) =>
@@ -680,7 +729,7 @@ $("btn-sample").addEventListener("click", async () => {
 });
 
 // =====================================================================
-// SETTINGS (מטופל + פיזיותרפיסטית)
+// SETTINGS (patient + physiotherapist)
 // =====================================================================
 function setSwitch(el, on) {
   el.classList.toggle("on", on);
@@ -722,7 +771,7 @@ for (const s of SIDES) {
 }
 $("sw-voice").addEventListener("click", () => {
   setMuted(!isMuted());
-  try { localStorage.setItem("smartphysio.voice", isMuted() ? "off" : "on"); } catch { /* אין אחסון */ }
+  try { localStorage.setItem("smartphysio.voice", isMuted() ? "off" : "on"); } catch { /* no storage */ }
   renderSettings();
 });
 $("btn-connect").addEventListener("click", async () => {
@@ -754,7 +803,7 @@ $("btn-logout").addEventListener("click", async () => {
 });
 
 // =====================================================================
-// PHYSIOTHERAPIST: רשימת מטופלים + מסך מטופל
+// PHYSIOTHERAPIST: patient list + patient screen
 // =====================================================================
 async function loadPatients() {
   const u = state.user;
@@ -812,7 +861,7 @@ $("btn-share-code").addEventListener("click", async () => {
   try {
     if (navigator.share) await navigator.share({ title: "SmartPhysio code", text });
     else { await navigator.clipboard.writeText(text); toast("Invite copied"); }
-  } catch { /* המשתמש ביטל */ }
+  } catch { /* the user cancelled */ }
 });
 
 function openPatient(p) {

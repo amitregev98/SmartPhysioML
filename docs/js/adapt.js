@@ -1,17 +1,17 @@
 // =====================================================================
-// adapt.js — ההחלטה על רמת הקושי של הסט הבא
+// adapt.js — rule-based choice of the next set's difficulty (fallback)
 // ---------------------------------------------------------------------
-// ⚠ זמני: זו גרסת JavaScript של בסיס ההשוואה מבוסס-הכללים של עמית
+// JavaScript port of the partner's rule-based baseline
 //   (backend/training/baselines.py, RuleBasedPolicy, D-041 Proposed).
-//   בשלב הבא היא תוחלף ב-Dyna-Q (backend/rl/dyna_q.py), עם אותו ממשק:
+//   The app uses Dyna-Q (learner.js); this rule is the fallback when the agent cannot load.
 //   decide(state, setResult) → { proposed, executed, overridden, next, reason }
 //
-// הכלל (ערכי [SIM], לא קליניים), לפי הדיוק בסט האחרון A:
-//   A ≥ accuracyUp   → קשה יותר: הפעולה הראשונה התקינה ב-harderOrder
-//   A < accuracyDown → קל יותר:  הפעולה הראשונה התקינה ב-easierOrder
-//   אחרת             → KEEP
-// אחרי ההצעה, "שער הבטיחות" מקבל את המילה האחרונה. כרגע הוא בודק רק את
-// גבולות הרמות, כמו SafetyGate של עמית בלי אילוצים נוספים.
+// The rule ([SIM] values, not clinical), based on the last set's accuracy A:
+//   A ≥ accuracyUp   → harder: the first valid action in harderOrder
+//   A < accuracyDown → easier: the first valid action in easierOrder
+//   otherwise        → KEEP
+// After the proposal, the safety gate has the final say. For now it only checks
+// the level bounds, like the backend's SafetyGate with no extra constraints.
 // =====================================================================
 
 import { MODEL_A } from "./model/model_a.js";
@@ -19,7 +19,7 @@ import { KEEP, actionByName, isValidAction, applyAction } from "./difficulty.js"
 
 const RULE = MODEL_A.ruleBaseline;
 
-/** הצעת הכלל (בלי בטיחות). */
+/** The rule's proposal (no safety). */
 export function proposeRule(state, accuracy) {
   let order = null;
   if (accuracy >= RULE.accuracyUp) order = RULE.harderOrder;
@@ -32,7 +32,7 @@ export function proposeRule(state, accuracy) {
   return KEEP;
 }
 
-/** שער הבטיחות: פעולה לא מותרת מוחלפת ב-KEEP (FALLBACK_ACTION ב-Python). */
+/** Safety gate: a non-permitted action is replaced by KEEP (FALLBACK_ACTION in Python). */
 export function safetyGate(state, proposed) {
   const permitted = isValidAction(state, proposed);
   return { proposed, executed: permitted ? proposed : KEEP, overridden: !permitted, reasons: permitted ? [] : ["level_range"] };
@@ -50,7 +50,7 @@ function reasonFor(action, accuracy) {
 }
 
 /**
- * @param state  המצב של הסט שהסתיים
+ * @param state  the state of the set that just ended
  * @param result { accuracy (0–1) }
  */
 export function decide(state, result) {

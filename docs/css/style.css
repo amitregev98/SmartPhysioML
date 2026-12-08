@@ -1,7 +1,7 @@
 /* ================================================================
-   style.css — העיצוב, לפי הקנבס שאושר
-   צבעים מהלוגו: כחול כהה #0B2A5B + טורקיז #14A8A0
-   פונטים: Manrope לכותרות ומספרים, Inter לטקסט
+   style.css — app styling, following the approved design canvas
+   Logo colours: dark blue #0B2A5B + teal #14A8A0
+   Fonts: Manrope for headings and numbers, Inter for body text
    ================================================================ */
 
 :root {
@@ -33,7 +33,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
-/* האפליקציה ברוחב טלפון, גם כשפותחים במחשב */
+/* The app keeps a phone width, even when opened on a computer */
 #app { max-width: 480px; margin: 0 auto; height: 100%; position: relative; overflow: hidden; }
 
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -52,7 +52,7 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .title { font: 700 18px var(--display); }
 .h1 { font: 800 25px/1.1 var(--display); margin: 0; }
 
-/* ---------- רכיבים משותפים ---------- */
+/* ---------- Shared components ---------- */
 .card {
   background: #fff; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
   box-shadow: 0 1px 2px rgba(11,42,91,.06), 0 8px 24px rgba(11,42,91,.05); color: var(--navy);
@@ -98,7 +98,7 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .voice-line svg { width: 18px; height: 18px; flex: none; }
 .voice-text:empty::before { content: "Voice guidance on"; opacity: .8; }
 
-/* טבעות התקדמות */
+/* Progress rings */
 .ring-bg { stroke: var(--soft); stroke-width: 6; }
 .ring-fg { stroke: var(--teal); stroke-width: 6; transform: rotate(-90deg); transform-box: fill-box; transform-origin: center; transition: stroke-dashoffset .2s; }
 .ring text, .hero-ring text { font: 800 15px var(--display); fill: var(--navy); stroke: none; text-anchor: middle; }
@@ -243,7 +243,7 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .empty p { margin: 0; }
 #prog-content { display: flex; flex-direction: column; gap: 14px; }
 
-/* ---------- טעינה והודעות ---------- */
+/* ---------- Loading and messages ---------- */
 .loading { position: absolute; inset: 0; background: rgba(245,248,251,.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-weight: 600; z-index: 10; }
 .spinner { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--soft); border-top-color: var(--teal); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -251,7 +251,7 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } .ring-fg { transition: none; } }
 
 /* ================================================================
-   חשבונות: כניסה, הרשמה, הגדרות, פיזיותרפיסטית
+   Accounts: log in, sign up, settings, physiotherapist
    ================================================================ */
 .center { text-align: center; margin: 0; }
 .tiny { font-size: 12px; }

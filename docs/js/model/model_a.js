@@ -100,5 +100,42 @@ export const MODEL_A = Object.freeze({
       "DECREASE_REPS",
       "DECREASE_ANGLE"
     ]
+  },
+  "performance": {
+    "levels": [
+      "LOW",
+      "MEDIUM",
+      "HIGH"
+    ],
+    "mediumFrom": 0.6,
+    "highFrom": 0.9,
+    "nStatesModelB": 180
+  },
+  "learning": {
+    "learningRate": 0.1,
+    "discount": 0.9,
+    "initialQ": 0.0,
+    "planningSteps": 100,
+    "modelKind": "last_observation",
+    "onlineEpsilon": 0.05
+  },
+  "reward": {
+    "name": "challenge",
+    "accuracyWeight": 1.0,
+    "movementQualityWeight": 1.0,
+    "timeWeight": 1.0,
+    "completionWeight": 1.0,
+    "sessionCompletionBonus": 1.0,
+    "quitPenalty": 5.0,
+    "timeScore": {
+      "fullScoreSecondsPerRep": 4.0,
+      "zeroScoreSecondsPerRep": 12.0
+    },
+    "challenge": {
+      "weight": 1.0,
+      "bandLow": 0.6,
+      "bandHigh": 0.9,
+      "ramp": 0.3
+    }
   }
 });
