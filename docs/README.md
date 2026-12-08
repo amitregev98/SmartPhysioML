@@ -57,35 +57,39 @@ docs/
 │   ├── pose.js       ← MediaPipe: זיהוי שלד ונקודות היד
 │   ├── geometry.js   ← מתמטיקה: מרחקים, זוויות, מיקומים על השעון
 │   ├── exercise.js   ← כיול + חזרה בתרגיל (הגעה / החזקה / פספוס)
-│   ├── difficulty.js ← רמת הקושי = ה-State של ה-MDP
-│   ├── adapt.js      ← ההחלטה על הסט הבא (כרגע כללים → בהמשך Dyna-Q)
+│   ├── model/model_a.js ← נוצר מה-Python: ערכי Model A (לא עורכים ביד)
+│   ├── difficulty.js ← Model A: מצב, פעולות, מעברים (כמו backend/core)
+│   ├── adapt.js      ← ההחלטה על הסט הבא (כרגע כלל הבסיס של עמית → בהמשך Dyna-Q)
 │   ├── data.js       ← Firebase: התחברות, פרופיל, סשנים, קוד פיזיותרפיסטית
 │   ├── firebase-config.js ← הפרטים המזהים של פרויקט ה-Firebase
 │   ├── voice.js      ← הנחיות קוליות
 │   ├── progress.js   ← מסך Progress: לוח ימי אימון, גרף, רשימה, שיתוף
 │   └── draw.js       ← ציור: וידאו, שלד, שעון, מטרה
-└── tests/logic.test.mjs ← 19 בדיקות ללוגיקה (בלי מצלמה)
+└── tests/logic.test.mjs ← 22 בדיקות ללוגיקה, כולל השוואה מלאה מול ה-Python (golden/)
 ```
 
 ---
 
-## הקשר למודל ה-MDP מהמסמך
+## הקשר ל-backend של עמית (Model A)
 
-| במסמך | בקוד |
+האפליקציה משתמשת **באותו מודל בדיוק** כמו ה-Python שב-`backend/`:
+
+| | איפה |
 |---|---|
-| State: `target_angle` | `angleLevel` 1–4 → 60° / 90° / 120° / 150° (`difficulty.js`) |
-| State: `target_zone_size` | `zoneLevel` 1–3 → Large / Medium / Small |
-| State: `repetitions_level` | `repsLevel` 1–3 → 3 / 5 / 8 חזרות |
-| Action: שינוי מימד אחד בצעד אחד | `ACTIONS` – 7 פעולות (`adapt.js`) |
-| ביצועים לחישוב ה-Reward | אחוז הצלחה, זמן הגעה, זווית מקסימלית – מכל סט (`main.js → endSet`) |
-| Quit | כפתור "Finish session" / יציאה באמצע |
+| הערכים (זוויות, סובלנויות, חזרות, מצב התחלה, 5 סטים) | נוצרים אוטומטית מה-Python לקובץ `js/model/model_a.js` (`python scripts/export_web_model.py`). **לא עורכים אותו ביד.** |
+| State: `target_angle_level`, `target_zone_level`, `repetitions_level` (מאינדקס 0) | `js/difficulty.js` = `backend/core/difficulty.py` |
+| 7 הפעולות, תקינות ומעבר למצב הבא | `js/difficulty.js` = `backend/core/actions.py`, `transitions.py` |
+| אינדקס מצב (60 מצבים) | `stateIndex` = `StateSpace.index_of` |
+| ההחלטה בסוף סט (זמני: כלל הבסיס של עמית + שער בטיחות) | `js/adapt.js` = `backend/training/baselines.py` + `backend/safety/gate.py` |
 
-### הכללים הזמניים (`adapt.js`)
-- **≥90% הצלחה ומהר** (פחות מ-2.5 שנ') → קשה יותר: קודם זווית, אחר כך אזור קטן יותר, אחר כך יותר חזרות.
-- **פחות מ-50%** → קל יותר: קודם אזור גדול יותר, אחר כך זווית, אחר כך פחות חזרות.
-- **באמצע** = "אזור האתגר" → משאירים.
+⚠ ב-Model A, `INCREASE_ZONE` מגדיל את האזור, כלומר **מקל** את התרגיל.
 
----
+**הוכחה שזה זהה:** הסקריפט מייצא גם `tests/golden/model_a_golden.json`, שמחושב בקוד ה-Python האמיתי
+(לכל 60 המצבים: אינדקס, פעולות תקינות, מצב הבא והצעת הכלל). בדיקות ה-JavaScript משוות אליו.
+
+**הגאומטריה (פרשנות D1 של עמית, `EXERCISE_GEOMETRY.md` §5.4):**
+זווית θ מוצגת בשעה h = (180 − θ) / 30 בצד של היד; אזור בסובלנות τ מצויר כעיגול ברדיוס 2·sin(τ/2) אורכי זרוע.
+כל החזרות בסט מכוונות לאותה זווית θ. ההחלטה מתועדת ב-`docs/DECISIONS.md` (D-046, Proposed).
 
 ## הסברים חשובים
 

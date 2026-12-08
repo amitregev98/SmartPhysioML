@@ -519,3 +519,32 @@ decision-log IDs.
 - **Consequences:** one real latent bug fixed (`scripts/extract_docx_text.py` under `python -OO`,
   regression test T-1 in `tests/test_qa001_regressions.py`). Reversible: the tool can be uninstalled and
   `pyrightconfig.json` deleted without any effect on the product.
+
+## Rationale for the web app integration (Proposed)
+
+### D-046: Web app uses Model A through a generated file, with the D1 geometry
+- **Status:** Proposed (project partner and Claude, 2026-12-08). Awaiting the owner's and the advisor's review.
+- **Context:** the web app in `docs/` (camera, MediaPipe, Firebase) had its own difficulty levels
+  (4 angles, 3 zone sizes where a higher level meant a smaller zone, 3 repetition counts) and a hand-written
+  rule. The backend's Model A uses different values and the opposite zone direction (D-024), so the two
+  could not share an agent or a Q-table.
+- **Decision (proposal):**
+  1. Single source of truth. `scripts/export_web_model.py` reads the backend configuration
+     (`simulation_example_config`, `Action`, `INITIAL_LEVELS`, `DEFAULT_SETS_PER_SESSION`,
+     `simulation_example_rule_config`) and generates `docs/js/model/model_a.js`. The app never hard-codes
+     Model A values. `tests/test_web_model_export.py` fails if the generated file is stale.
+  2. Cross-language equivalence. The same script writes `docs/tests/golden/model_a_golden.json` (index,
+     valid actions, next state and rule proposal for all 60 states), computed by the real backend. The
+     JavaScript port (`docs/js/difficulty.js`, `docs/js/adapt.js`) is tested against it.
+  3. Geometry: interpretation D1 of `docs/EXERCISE_GEOMETRY.md` §5.4 for rendering only: hour
+     h = (180 - theta) / 30 on the arm's side of the mirrored display, zone disc r_z = 2 sin(tau / 2) arm
+     lengths, hand point = wrist. All repetitions of a set target the set's angle theta (Model A has one
+     angle per state). The backend is unchanged.
+  4. Until Dyna-Q is ported, the app's adaptation is the JavaScript port of the rule baseline (D-041)
+     followed by a level-range-only safety gate (`SafetyGate` with no constraints).
+- **Alternatives considered:** keeping two models (rejected: no shared agent); a Python server that the
+  app calls (more moving parts and hosting; decisions happen once per set, so running in the browser is
+  enough); copying numbers by hand into JavaScript (rejected: silent drift).
+- **Limitations:** D1's equivalence between the area zone and the angular tolerance holds only at
+  rho = 1 (`docs/EXERCISE_GEOMETRY.md` §5.4); Q-11, Q-17 to Q-21, A-10 and P-10 to P-15 stay open. All
+  values remain [SIM], not clinical.

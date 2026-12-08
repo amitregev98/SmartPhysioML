@@ -7,8 +7,12 @@ import {
   angleBetween, shoulderElevation, clockPosition, hourToElevation, median,
 } from "../js/geometry.js";
 import { Calibration, ClockExercise, PHASE } from "../js/exercise.js";
-import { ANGLES, hourForAngle, makeHourPicker } from "../js/difficulty.js";
-import { decide, applyAction, ACTIONS } from "../js/adapt.js";
+import { readFileSync } from "node:fs";
+import {
+  N_STATES, N_ACTIONS, INITIAL_STATE, stateIndex, validActions, applyAction, actionByName,
+  hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState,
+} from "../js/difficulty.js";
+import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 
 let passed = 0;
@@ -139,48 +143,70 @@ test("יציאה מהמטרה מאפסת את ההחזקה", () => {
   assert.ok(ex.update(target, 120, shoulder, radius, 1400).hit);
 });
 
-// --- רמת קושי והתאמה ---
-test("השעה לפי זווית, לשתי הידיים", () => {
+// --- Model A: השוואה מלאה מול ה-Python של עמית (golden) ---
+// הקובץ golden נוצר מהקוד האמיתי ב-backend/ (scripts/export_web_model.py).
+const golden = JSON.parse(readFileSync(new URL("./golden/model_a_golden.json", import.meta.url), "utf8"));
+
+test("מספר המצבים זהה ל-Python", () => {
+  assert.equal(N_STATES, golden.nStates);
+  assert.equal(N_ACTIONS, 7);
+});
+
+test("לכל 60 המצבים: אינדקס, פעולות תקינות ומצב הבא — זהים ל-Python", () => {
+  for (const g of golden.states) {
+    const s = g.levels;
+    assert.equal(stateIndex(s), g.index);
+    assert.deepEqual(validActions(s).map((a) => a.name), g.validActions);
+    for (const [name, next] of Object.entries(g.next)) assert.deepEqual(applyAction(s, actionByName(name)), next);
+  }
+});
+
+test("כלל הבסיס (rule baseline) מציע בדיוק את מה שה-Python מציע", () => {
+  for (const g of golden.states) {
+    for (const [acc, expected] of Object.entries(g.ruleProposal)) {
+      assert.equal(proposeRule(g.levels, Number(acc)).name, expected, `${JSON.stringify(g.levels)} @ ${acc}`);
+    }
+  }
+});
+
+test("פעולה לא תקינה זורקת שגיאה, ושער הבטיחות מחליף ב-KEEP", () => {
+  const corner = { target_angle_level: 0, target_zone_level: 0, repetitions_level: 0 };
+  assert.throws(() => applyAction(corner, actionByName("DECREASE_ANGLE")));
+  const g = safetyGate(corner, actionByName("DECREASE_ANGLE"));
+  assert.equal(g.executed.name, "KEEP");
+  assert.equal(g.overridden, true);
+});
+
+test("החלטה: הצעה → בטיחות → מצב הבא", () => {
+  const r = decide(INITIAL_STATE, { accuracy: 1 });
+  assert.equal(r.executed.name, "INCREASE_ANGLE");
+  assert.equal(r.next.target_angle_level, INITIAL_STATE.target_angle_level + 1);
+  assert.equal(decide(INITIAL_STATE, { accuracy: 0.75 }).executed.name, "KEEP");
+  assert.equal(decide(INITIAL_STATE, { accuracy: 0.2 }).executed.name, "INCREASE_ZONE"); // אזור גדול יותר = קל יותר
+});
+
+test("גאומטריה D1: שעה לפי זווית, ורדיוס אזור לפי יחס המיתר", () => {
   assert.equal(hourForAngle(90, "right"), 3);
+  assert.equal(hourForAngle(30, "right"), 5);
   assert.equal(hourForAngle(150, "right"), 1);
   assert.equal(hourForAngle(90, "left"), 9);
-  assert.equal(hourForAngle(60, "left"), 8);
+  assert.equal(hourForAngle(30, "left"), 7);
+  assert.equal(hourForAngle(150, "left"), 11);
   for (const side of ["right", "left"])
-    for (const a of ANGLES) assert.equal(hourToElevation(hourForAngle(a, side), side), a);
+    for (let a = 0; a < 5; a++) {
+      const s = { ...INITIAL_STATE, target_angle_level: a };
+      assert.equal(hourToElevation(targetHour(s, side), side), angleDeg(s));
+    }
+  // הערכים מ-EXERCISE_GEOMETRY.md §5.4: tau = 5, 10, 15 → r_z = 0.0872, 0.1743, 0.2611
+  const rz = [0, 1, 2].map((z) => zoneRadiusFraction({ ...INITIAL_STATE, target_zone_level: z }).toFixed(4));
+  assert.deepEqual(rz, ["0.0872", "0.1743", "0.2611"]);
 });
 
-test("בורר המטרות נשאר ברמה או רמה אחת קלה יותר", () => {
-  const d = { angleLevel: 3, zoneLevel: 2, repsLevel: 2 };
-  assert.equal(makeHourPicker(d, "right", () => 0.1)(), 2);  // 120°
-  assert.equal(makeHourPicker(d, "right", () => 0.9)(), 3);  // 90°
-  assert.equal(makeHourPicker({ ...d, angleLevel: 1 }, "left", () => 0.9)(), 8); // אין קל יותר מ-60°
-});
-
-test("התאמה: קל מדי → מקשים מימד אחד בלבד", () => {
-  const d = { angleLevel: 2, zoneLevel: 1, repsLevel: 2 };
-  const r = decide(d, { successRate: 1, avgTimeMs: 1200 });
-  assert.equal(r.action.id, "angle+");
-  assert.deepEqual(r.next, { angleLevel: 3, zoneLevel: 1, repsLevel: 2 });
-  const top = decide({ angleLevel: 4, zoneLevel: 1, repsLevel: 2 }, { successRate: 1, avgTimeMs: 1200 });
-  assert.equal(top.action.id, "zone+");
-});
-
-test("התאמה: קשה מדי → מקלים, באמצע → משאירים", () => {
-  const d = { angleLevel: 3, zoneLevel: 2, repsLevel: 2 };
-  assert.equal(decide(d, { successRate: 0.2, avgTimeMs: null }).action.id, "zone-");
-  assert.equal(decide({ ...d, zoneLevel: 1 }, { successRate: 0.2, avgTimeMs: null }).action.id, "angle-");
-  assert.equal(decide(d, { successRate: 0.8, avgTimeMs: 1500 }).action.id, "keep");
-  assert.equal(decide(d, { successRate: 1, avgTimeMs: 4000 }).action.id, "keep"); // הצליח אבל לאט
-});
-
-test("פעולה לא חורגת מהגבולות", () => {
-  const d = { angleLevel: 1, zoneLevel: 1, repsLevel: 1 };
-  for (const a of ACTIONS) {
-    const n = applyAction(d, a);
-    assert.ok(n.angleLevel >= 1 && n.zoneLevel >= 1 && n.repsLevel >= 1);
-  }
-  const all = decide(d, { successRate: 0, avgTimeMs: null });
-  assert.equal(all.action.id, "keep");
+test("מצב שמור בפורמט ישן או חסר → מצב ההתחלה", () => {
+  assert.deepEqual(normalizeState({ angleLevel: 3, zoneLevel: 1, repsLevel: 2 }), INITIAL_STATE);
+  assert.deepEqual(normalizeState(undefined), INITIAL_STATE);
+  assert.deepEqual(normalizeState({ target_angle_level: 4, target_zone_level: 0, repetitions_level: 3 }),
+    { target_angle_level: 4, target_zone_level: 0, repetitions_level: 3 });
 });
 
 test("קוד פיזיותרפיסטית: נרמול", () => {

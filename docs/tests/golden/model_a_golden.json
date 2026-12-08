@@ -1,0 +1,3281 @@
+{
+ "nStates": 60,
+ "states": [
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 0,
+    "repetitions_level": 0
+   },
+   "index": 0,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "index": 1,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "index": 2,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "index": 3,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "index": 4,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 1,
+    "repetitions_level": 1
+   },
+   "index": 5,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "index": 6,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 1,
+    "repetitions_level": 3
+   },
+   "index": 7,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "index": 8,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "KEEP",
+    "0.4": "KEEP",
+    "0.59": "KEEP",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "index": 9,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "index": 10,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "index": 11,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 0,
+    "repetitions_level": 0
+   },
+   "index": 12,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "index": 13,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "index": 14,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "index": 15,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "index": 16,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 1,
+    "repetitions_level": 1
+   },
+   "index": 17,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "index": 18,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 1,
+    "repetitions_level": 3
+   },
+   "index": 19,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "index": 20,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_ANGLE",
+    "0.4": "DECREASE_ANGLE",
+    "0.59": "DECREASE_ANGLE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "index": 21,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "index": 22,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "index": 23,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 0,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 0,
+    "repetitions_level": 0
+   },
+   "index": 24,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "index": 25,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "index": 26,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "index": 27,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "index": 28,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 1,
+    "repetitions_level": 1
+   },
+   "index": 29,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "index": 30,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 1,
+    "repetitions_level": 3
+   },
+   "index": 31,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "index": 32,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_ANGLE",
+    "0.4": "DECREASE_ANGLE",
+    "0.59": "DECREASE_ANGLE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "index": 33,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "index": 34,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "index": 35,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 1,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 0,
+    "repetitions_level": 0
+   },
+   "index": 36,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "index": 37,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "index": 38,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "index": 39,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "index": 40,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 1,
+    "repetitions_level": 1
+   },
+   "index": 41,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "index": 42,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 1,
+    "repetitions_level": 3
+   },
+   "index": 43,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "index": 44,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_ANGLE",
+    "0.4": "DECREASE_ANGLE",
+    "0.59": "DECREASE_ANGLE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "index": 45,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "index": 46,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "index": 47,
+   "validActions": [
+    "KEEP",
+    "INCREASE_ANGLE",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "INCREASE_ANGLE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 2,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_ANGLE",
+    "1.0": "INCREASE_ANGLE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 0,
+    "repetitions_level": 0
+   },
+   "index": 48,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "index": 49,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "index": 50,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "index": 51,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "KEEP",
+    "1.0": "KEEP"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "index": 52,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 1,
+    "repetitions_level": 1
+   },
+   "index": 53,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "index": 54,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 1,
+    "repetitions_level": 3
+   },
+   "index": 55,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "INCREASE_ZONE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "INCREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 0,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "INCREASE_ZONE",
+    "0.4": "INCREASE_ZONE",
+    "0.59": "INCREASE_ZONE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "DECREASE_ZONE",
+    "1.0": "DECREASE_ZONE"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "index": 56,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 0
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_ANGLE",
+    "0.4": "DECREASE_ANGLE",
+    "0.59": "DECREASE_ANGLE",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "index": 57,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 1
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 0
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "index": 58,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "INCREASE_REPS",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 2
+    },
+    "INCREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 1
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "INCREASE_REPS",
+    "1.0": "INCREASE_REPS"
+   }
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "index": 59,
+   "validActions": [
+    "KEEP",
+    "DECREASE_ANGLE",
+    "DECREASE_ZONE",
+    "DECREASE_REPS"
+   ],
+   "next": {
+    "KEEP": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ANGLE": {
+     "target_angle_level": 3,
+     "target_zone_level": 2,
+     "repetitions_level": 3
+    },
+    "DECREASE_ZONE": {
+     "target_angle_level": 4,
+     "target_zone_level": 1,
+     "repetitions_level": 3
+    },
+    "DECREASE_REPS": {
+     "target_angle_level": 4,
+     "target_zone_level": 2,
+     "repetitions_level": 2
+    }
+   },
+   "ruleProposal": {
+    "0.0": "DECREASE_REPS",
+    "0.4": "DECREASE_REPS",
+    "0.59": "DECREASE_REPS",
+    "0.6": "KEEP",
+    "0.75": "KEEP",
+    "0.89": "KEEP",
+    "0.9": "DECREASE_ZONE",
+    "1.0": "DECREASE_ZONE"
+   }
+  }
+ ]
+}

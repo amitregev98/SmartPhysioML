@@ -20,13 +20,13 @@ import { createPoseDetector, detectPose, extractArm } from "./pose.js";
 import { shoulderElevation, PointSmoother, dist, hourToElevation } from "./geometry.js";
 import { drawMirroredVideo, drawArm, drawClock } from "./draw.js";
 import { Calibration, ClockExercise } from "./exercise.js";
-import { angleOf, zoneOf, repsOf, levelOf, makeHourPicker, ZONES, REPS, DEFAULT_DIFFICULTY } from "./difficulty.js";
+import { ANGLE, ZONE, REPS, angleDeg, toleranceDeg, repsOf, levelOf, LEVEL_MAX, zoneRadiusFraction, targetHour, normalizeState, SETS_PER_SESSION } from "./difficulty.js";
 import { decide } from "./adapt.js";
 import * as data from "./data.js";
 import { say, unlock, onSay, NUMBER_WORDS, isMuted, setMuted } from "./voice.js";
 import { renderProgressInto, shareText, lastTrainedText, dayKey } from "./progress.js";
 
-const SETS = 5;
+const SETS = SETS_PER_SESSION; // מגיע מ-Model A (Python)
 const REST_SEC = 30;
 const SIDES = ["right", "left"];
 const SIDE_NAME = { right: "Right arm", left: "Left arm" };
@@ -73,7 +73,7 @@ const state = {
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const rehabSides = (u) => SIDES.filter((s) => u && u.arms && u.arms[s]);
-const diffOf = (u, side) => (u && u.difficulty && u.difficulty[side]) || { ...DEFAULT_DIFFICULTY };
+const diffOf = (u, side) => normalizeState(u && u.difficulty && u.difficulty[side]);
 
 function toast(text) {
   const t = $("toast");
@@ -346,8 +346,8 @@ function startCalibration() {
 function startSet(now) {
   const d = state.session.difficulty;
   state.exercise = new ClockExercise(state.side, {
-    zoneFraction: zoneOf(d).fraction,
-    pickHour: makeHourPicker(d, state.side),
+    zoneFraction: zoneRadiusFraction(d),     // פרשנות D1: r_z = 2·sin(τ/2) באורכי זרוע
+    pickHour: () => targetHour(d, state.side), // Model A: כל החזרות בסט באותה זווית יעד
   });
   state.setStats = { target: repsOf(d), done: 0, hits: 0, times: [], maxAngle: 0 };
   state.mode = "exercise";
@@ -499,12 +499,12 @@ function endSet() {
     difficulty: { ...d },
     reps: s.done,
     hits: s.hits,
-    successRate: s.done ? s.hits / s.done : 0,
+    successRate: s.done ? s.hits / s.done : 0, // = target accuracy ב-Reward של עמית
     avgTimeMs: s.times.length ? s.times.reduce((a, b) => a + b, 0) / s.times.length : null,
     maxAngle: s.maxAngle,
   };
   state.session.sets.push(result);
-  const decision = decide(d, result);
+  const decision = decide(d, { accuracy: result.successRate });
   state.session.decisions.push(decision);
   state.session.difficulty = decision.next;
 
@@ -525,14 +525,14 @@ function showRest(result, before, decision) {
   const row = (label, a, b) =>
     `<div class="adapt-row"><div>${label}</div><div class="val">${a !== b ? `<s>${a}</s> → ${b}` : b}</div><span class="badge"></span></div>`;
   $("adapt-rows").innerHTML =
-    row("Target angle", angleOf(before) + "°", angleOf(after) + "°") +
-    row("Target zone", ZONES[before.zoneLevel - 1].name, ZONES[after.zoneLevel - 1].name) +
-    row("Repetitions", REPS[before.repsLevel - 1], REPS[after.repsLevel - 1]);
-  setBadges(before, after);
+    row("Target angle", angleDeg(before) + "°", angleDeg(after) + "°") +
+    row("Target zone", "±" + toleranceDeg(before) + "°", "±" + toleranceDeg(after) + "°") +
+    row("Repetitions", repsOf(before), repsOf(after));
+  setBadges(decision.executed);
   $("adapt-reason").textContent = decision.reason;
   show("rest");
-  say(decision.action.id === "keep" ? "Nice work. Rest for thirty seconds." :
-    decision.action.id.endsWith("+") ? "Nice work. Next set is a little harder." : "Good effort. Next set is a little easier.");
+  const dir = decision.executed.difficultyDirection;
+  say(dir === 0 ? "Nice work. Rest for thirty seconds." : dir > 0 ? "Nice work. Next set is a little harder." : "Good effort. Next set is a little easier.");
 
   let left = REST_SEC;
   const tick = () => {
@@ -544,15 +544,17 @@ function showRest(result, before, decision) {
   state.restTimer = setInterval(() => { left--; tick(); if (left <= 0) resumeAfterRest(); }, 1000);
 }
 
-/** בכל מימד, רמה גבוהה יותר = קשה יותר (זווית גדולה, אזור קטן, יותר חזרות). */
-function setBadges(before, after) {
-  const dims = ["angleLevel", "zoneLevel", "repsLevel"];
+/**
+ * התגית בכל שורה (Harder / Same / Easier) לפי הפעולה שבוצעה בפועל.
+ * הכיוון מגיע מ-Model A: ב-INCREASE_ZONE האזור גדל, ולכן התרגיל קל יותר.
+ */
+function setBadges(executed) {
+  const dims = [ANGLE, ZONE, REPS];
   [...$("adapt-rows").children].forEach((rowEl, i) => {
-    const dim = dims[i];
     const badge = rowEl.querySelector(".badge");
-    if (after[dim] === before[dim]) { badge.className = "badge"; badge.textContent = "Same"; }
-    else if (after[dim] > before[dim]) { badge.className = "badge harder"; badge.textContent = "Harder"; }
-    else { badge.className = "badge easier"; badge.textContent = "Easier"; }
+    const dir = executed.dimension === dims[i] ? executed.difficultyDirection : 0;
+    badge.className = "badge" + (dir > 0 ? " harder" : dir < 0 ? " easier" : "");
+    badge.textContent = dir > 0 ? "Harder" : dir < 0 ? "Easier" : "Same";
   });
 }
 
@@ -591,7 +593,10 @@ async function finishSession() {
     maxAngle,
     level: levelOf(ses.sets[ses.sets.length - 1].difficulty),
     setResults: ses.sets.map((s) => ({ ...s })),
-    decisions: ses.decisions.map((d) => ({ action: d.action.id, reason: d.reason, next: d.next })),
+    decisions: ses.decisions.map((d) => ({
+      policy: d.policy, proposed: d.proposed.name, executed: d.executed.name,
+      overridden: d.overridden, reason: d.reason, next: d.next,
+    })),
   };
   // שמירה ב-Firebase: הסשן + רמת הקושי החדשה של היד (הסשן הבא ממשיך ממנה)
   try {
@@ -622,7 +627,7 @@ async function finishSession() {
     return `<div class="bar"><b>${Math.round(s.successRate * 100)}%</b><i class="${s.successRate >= 0.9 ? "low" : ""}" style="height:${h}px"></i><span>Set ${i + 1}</span></div>`;
   }).join("");
   const lastDecision = ses.decisions[ses.decisions.length - 1];
-  $("sum-next").textContent = `Next ${ses.side} arm session starts at a ${angleOf(ses.difficulty)}° target, ${zoneOf(ses.difficulty).name.toLowerCase()} zone and ${repsOf(ses.difficulty)} reps per set. ${lastDecision ? lastDecision.reason : ""}`;
+  $("sum-next").textContent = `Next ${ses.side} arm session starts at a ${angleDeg(ses.difficulty)}° target, ±${toleranceDeg(ses.difficulty)}° zone and ${repsOf(ses.difficulty)} reps per set. ${lastDecision ? lastDecision.reason : ""}`;
   state.progArm = ses.side;
   show("summary");
   say("Session complete. Well done.");
@@ -828,10 +833,10 @@ function renderPatientDetail() {
   const lvl = levelOf(d);
   $("pd-level").innerHTML = `
     <div><div class="card-title">Current level</div><div class="muted tiny">${SIDE_NAME[state.pdArm]} · set by the adaptation agent</div></div>
-    <div class="level-row"><div class="level-num">${lvl}<small> / 4</small></div>
-      <div class="level-bars">${[1, 2, 3, 4].map((n) => `<i class="${n <= lvl ? "on" : ""}"></i>`).join("")}</div></div>
-    <div class="params"><div><div class="k">Target angle</div><div class="v">${angleOf(d)}°</div></div>
-      <div><div class="k">Target zone</div><div class="v">${zoneOf(d).name}</div></div>
+    <div class="level-row"><div class="level-num">${lvl}<small> / ${LEVEL_MAX}</small></div>
+      <div class="level-bars" style="grid-template-columns: repeat(${LEVEL_MAX}, 1fr)">${Array.from({ length: LEVEL_MAX }, (_, i) => `<i class="${i < lvl ? "on" : ""}"></i>`).join("")}</div></div>
+    <div class="params"><div><div class="k">Target angle</div><div class="v">${angleDeg(d)}°</div></div>
+      <div><div class="k">Target zone</div><div class="v">±${toleranceDeg(d)}°</div></div>
       <div><div class="k">Reps per set</div><div class="v">${repsOf(d)}</div></div></div>`;
   renderProgressInto($("pd-body"), p.sessions.filter((s) => s.side === state.pdArm));
 }

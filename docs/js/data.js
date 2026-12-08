@@ -6,7 +6,7 @@
 //   users/{uid}                     ← משתמש (מטופל או פיזיותרפיסטית)
 //     name, email, role ("patient" | "physio"), createdAt
 //     arms: { right: true/false, left: true/false }     ← אילו ידיים בשיקום
-//     difficulty: { right: {...}, left: {...} }         ← רמה נפרדת לכל יד
+//     difficulty: { right: {...}, left: {...} }         ← מצב Model A נפרד לכל יד
 //     agent: { right: {...}, left: {...} }              ← (בהמשך) טבלת Q לכל יד
 //     therapistId, therapistName                        ← אם המטופל מחובר
 //     patientCode                                       ← (לפיזיותרפיסטית) הקוד שלה
@@ -28,7 +28,7 @@ import {
   query, where, orderBy, getDocs, writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { DEFAULT_DIFFICULTY } from "./difficulty.js";
+import { INITIAL_STATE } from "./difficulty.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -50,7 +50,7 @@ export async function signUp({ name, email, password, role }) {
     createdAt: new Date().toISOString(),
     arms: { right: false, left: false },
     setupDone: role === "physio",
-    difficulty: { right: { ...DEFAULT_DIFFICULTY }, left: { ...DEFAULT_DIFFICULTY } },
+    difficulty: { right: { ...INITIAL_STATE }, left: { ...INITIAL_STATE } }, // Model A, רמה נפרדת לכל יד
     therapistId: null,
     therapistName: null,
   };
