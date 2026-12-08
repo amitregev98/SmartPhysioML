@@ -15,6 +15,7 @@ import {
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
+import { QualityTracker, QUALITY_CONFIG, trunkTiltDeg, shoulderRise, repQuality, setQuality } from "../js/quality.js";
 import { DynaQAgent } from "../js/rl.js";
 import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf, permittedMask } from "../js/learner.js";
 
@@ -349,6 +350,78 @@ test("safety guard boundary: 60% accuracy is not low, so harder actions stay per
   assert.ok(permittedMask(d, 0.6).some((m, i) => m && ACTIONS[i].difficultyDirection > 0));
   assert.ok(!permittedMask(d, 0.5999).some((m, i) => m && ACTIONS[i].difficultyDirection > 0));
   assert.ok(permittedMask(d, 0)[KEEP.index]);
+});
+
+// --- Movement quality (compensation) ---
+// An upright patient facing the camera: shoulders at y=400, hips at y=800, 200 px apart.
+const upright = (o = {}) => ({
+  visible: true,
+  shoulder: { x: 600, y: 400 }, otherShoulder: { x: 400, y: 400 },
+  hip: { x: 590, y: 800 }, otherHip: { x: 410, y: 800 }, ...o,
+});
+const leanBy = (deg) => { // rotate the upper body sideways around the mid-hips
+  const r = (deg * Math.PI) / 180, base = upright(), c = { x: 500, y: 800 };
+  const rot = (p) => ({ x: c.x + (p.x - c.x) * Math.cos(r) + (c.y - p.y) * Math.sin(r), y: c.y - ((c.y - p.y) * Math.cos(r) - (p.x - c.x) * Math.sin(r)) });
+  return { ...base, shoulder: rot(base.shoulder), otherShoulder: rot(base.otherShoulder) };
+};
+
+test("trunk tilt: upright = 0°, a rotated upper body gives its angle", () => {
+  const u = upright();
+  near(trunkTiltDeg(u.shoulder, u.otherShoulder, u.hip, u.otherHip), 0, 1e-9);
+  const l = leanBy(12);
+  near(Math.abs(trunkTiltDeg(l.shoulder, l.otherShoulder, l.hip, l.otherHip)), 12, 1e-6);
+});
+
+test("shoulder rise is measured in shoulder widths", () => {
+  near(shoulderRise({ x: 600, y: 360 }, { x: 400, y: 400 }), 40 / Math.hypot(200, 40), 1e-9);
+  near(shoulderRise({ x: 600, y: 400 }, { x: 400, y: 400 }), 0, 1e-12);
+});
+
+test("repetition score: 1 within the ok band, 0 beyond, linear in between, the worst compensation decides", () => {
+  assert.equal(repQuality(0, 0), 1);
+  assert.equal(repQuality(QUALITY_CONFIG.leanOkDeg, QUALITY_CONFIG.hikeOk), 1);
+  assert.equal(repQuality(QUALITY_CONFIG.leanZeroDeg, 0), 0);
+  near(repQuality(12.5, 0), 0.5, 1e-12); // halfway between 5° and 20°
+  near(repQuality(12.5, 0.25), Math.min(0.5, 0.25), 1e-12);
+});
+
+test("tracker: compares with the calibration posture, so a tilted phone is not compensation", () => {
+  const t = new QualityTracker();
+  for (let i = 0; i < 10; i++) t.addBaseline(leanBy(8)); // the phone is tilted 8°
+  t.finishBaseline();
+  t.update(leanBy(8), 1, 0);
+  assert.equal(t.endRep(1), 1);
+  t.update(leanBy(8 + 12.5), 2, 0);
+  near(t.endRep(2), 0.5, 1e-6);
+});
+
+test("tracker: one spoken reminder per repetition, only for a lasting compensation", () => {
+  const t = new QualityTracker();
+  t.addBaseline(upright()); t.finishBaseline();
+  assert.equal(t.update(leanBy(15), 1, 0).remind, null);   // just started
+  assert.equal(t.update(leanBy(15), 1, 399).remind, null); // not yet 400 ms
+  assert.equal(t.update(leanBy(15), 1, 400).remind, "Keep your body straight.");
+  assert.equal(t.update(leanBy(15), 1, 900).remind, null); // already reminded
+  const hike = upright({ shoulder: { x: 600, y: 330 } });
+  t.update(hike, 2, 1000);
+  assert.equal(t.update(hike, 2, 1400).remind, "Keep your shoulder down.");
+});
+
+test("tracker: nothing measured (no baseline or other side hidden) → null, and the set mean skips nulls", () => {
+  const t = new QualityTracker();
+  t.addBaseline(upright({ otherHip: { x: 410, y: 800, visibility: 0.1 } })); t.finishBaseline();
+  t.update(upright(), 1, 0);
+  assert.equal(t.endRep(1), null);
+  assert.equal(setQuality([null, null]), null);
+  near(setQuality([1, null, 0.5]), 0.75, 1e-12);
+});
+
+test("reward uses the measured movement quality", () => {
+  const d = INITIAL_STATE, n = repsOf(d);
+  const without = rewardForStep(observationOf({ difficulty: d, done: n, hits: n, totalTimeMs: n * 3000 }), "CONTINUE");
+  const withQ = rewardForStep(observationOf({ difficulty: d, done: n, hits: n, totalTimeMs: n * 3000, quality: 0.8 }), "CONTINUE");
+  near(withQ.total - without.total, 0.8, 1e-12);
+  assert.ok(!withQ.missing.includes("movement_quality"));
 });
 
 test("physiotherapist code: normalisation", () => {

@@ -88,6 +88,7 @@ export class PointSmoother {
     else {
       this.value.x += this.alpha * (p.x - this.value.x);
       this.value.y += this.alpha * (p.y - this.value.y);
+      this.value.visibility = p.visibility; // visibility is not smoothed: always the current frame's
     }
     return this.value;
   }

@@ -634,3 +634,26 @@ decision-log IDs.
   repetition times) would be needed; this is the simulation-to-reality challenge of spec 4.8 (II).
 - **Alternatives considered:** a two-consecutive-low-sets rule (weaker: test 3 could still fail after one
   low set); shaping the reward to be negative when too hard (changes D-034, left open).
+
+### D-049: Movement quality from compensation (web app)
+- **Status:** Proposed (project owner and Claude, 2026-12-08). Awaiting the partner's and the advisor's review;
+  the definition answers open advisor question P-9 only provisionally.
+- **Context:** the specification's reward includes Movement Quality (EQ9, FR4). The web app passed
+  `movement_quality = None`, while the simulator that produced the D-047 prior always reports a quality
+  proxy in [0, 1]. Real sessions therefore got rewards up to 1 point lower than in training.
+- **Decision (proposal):** `docs/js/quality.js` measures two compensations during each reach, relative to
+  the posture recorded during calibration (which cancels a tilted phone and body differences):
+  trunk lean (angle of mid-hips → mid-shoulders) and shoulder hike (rise of the exercising shoulder
+  relative to the other, in shoulder widths). Per repetition
+  q = min(score(max lean; ok 5°, zero 20°), score(max hike; ok 0.10, zero 0.30)), linear between ok and zero;
+  the set's quality is the mean over measured repetitions (same aggregation as the simulator). A lasting
+  compensation (400 ms) triggers one spoken reminder per repetition. If the other side of the body is not
+  visible, quality is not measured (None), as before.
+- **Values:** all thresholds are [SIM] app values, not clinical — TBD, requires validation by a
+  physiotherapist. Normal scapulohumeral rhythm raises the shoulder landmark when the arm goes overhead,
+  so the hike threshold is lenient and must be checked on real users.
+- **Alternatives considered:** movement control (hold steadiness, overshoot), or both combined; the owner
+  chose compensation because it is the common clinical check and allows spoken feedback.
+- **Limitations:** the spec also asks that effortless movement score low; compensation does not measure
+  effort. The simulator's quality proxy (exp(-strain)) and this measurement are different quantities on
+  the same scale; the prior was not retrained.
