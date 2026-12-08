@@ -26,7 +26,7 @@ from backend.core.difficulty import DIMENSIONS, simulation_example_config  # noq
 from types import SimpleNamespace  # noqa: E402
 
 from backend.core.transitions import apply_action, valid_actions  # noqa: E402
-from backend.rl.spaces import StateSpace, action_mask  # noqa: E402
+from backend.rl.spaces import StateSpace, action_index, action_mask  # noqa: E402
 from backend.safety.constraints import SafetyContext  # noqa: E402
 from backend.core.performance import (  # noqa: E402
     PerformanceLevel,
@@ -117,6 +117,10 @@ def build_model() -> dict[str, object]:
             "highFrom": performance.high_from,
             "nStatesModelB": ModelBStateSpace(config).size,
         },
+        "safety": {
+            # D-048 (Proposed): no harder action after a set below this accuracy. [SIM]
+            "noHarderBelowAccuracy": pretrain.LOW_ACCURACY_GUARD,
+        },
         "learning": {
             "learningRate": q_config.learning_rate,
             "discount": q_config.discount,
@@ -184,7 +188,27 @@ def build_golden() -> dict[str, object]:
         "performance": _golden_performance(),
         "modelB": _golden_model_b(config),
         "learning": _golden_learning(),
+        "guard": _golden_guard(config),
     }
+
+
+def _golden_guard(config) -> list[dict[str, object]]:
+    """Permitted actions of the app's safety gate (level bounds + low-accuracy guard, D-048)
+    for every state and several last-set accuracies, computed by the real SafetyGate."""
+    pretrain = _pretrain_module()
+    gate = pretrain.make_gate(config, guard=True)
+    space = StateSpace(config)
+    cases = []
+    for index in range(space.size):
+        state = space.state_at(index)
+        for accuracy in (0.0, 0.3, 0.5999, 0.6, 0.85, 1.0):
+            permitted = gate.permitted_actions(state, SafetyContext(completed_sets=1, last_target_accuracy=accuracy))
+            cases.append({
+                "levels": {d.value: state.level(d) for d in DIMENSIONS},
+                "accuracy": accuracy,
+                "permitted": sorted(action_index(a) for a in permitted),
+            })
+    return cases
 
 
 def _golden_reward() -> list[dict[str, object]]:

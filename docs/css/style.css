@@ -132,6 +132,16 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   padding: max(16px, env(safe-area-inset-top)) 16px 28px;
   background: linear-gradient(rgba(10,22,38,.88), rgba(10,22,38,0));
 }
+.end-btn {
+  height: 44px; border-radius: 14px; border: 0; flex: none; padding: 0 14px 0 12px;
+  display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.14); color: #fff;
+  font: 700 15px var(--display);
+}
+.end-btn svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.confirm-backdrop { position: absolute; inset: 0; background: rgba(10,22,38,.55); z-index: 5; }
+.sheet.confirm { gap: 10px; }
+.sheet.confirm .btn.danger-soft { margin-top: 0; }
+.confirm-text { margin: 0 0 6px; color: var(--muted); font-size: 15px; }
 .pill { padding: 6px 12px; border-radius: 999px; background: rgba(47,211,196,.18); color: #BFEDE9; font-size: 12px; font-weight: 600; }
 .set-bars { position: absolute; left: 16px; right: 16px; top: calc(max(16px, env(safe-area-inset-top)) + 56px); display: grid; gap: 6px; }
 .set-bars i { height: 5px; border-radius: 3px; background: rgba(255,255,255,.22); }

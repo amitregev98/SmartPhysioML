@@ -37,8 +37,16 @@ export function performanceLevel(accuracy) {
 
 export const stateIndexB = (difficulty, level) => stateIndex(difficulty) * PERFORMANCE_LEVELS.length + level;
 
-/** Safety gate with no extra constraints: permitted = valid within the level range (like an empty SafetyGate in Python). */
-export const permittedMask = (difficulty) => ACTIONS.map((a) => isValidAction(difficulty, a));
+/**
+ * The app's safety gate (like SafetyGate in Python with NoHarderAfterLowAccuracyConstraint, D-048):
+ *   permitted = valid within the level range,
+ *               minus every harder action if the last set's accuracy was below the guard threshold.
+ * KEEP is always permitted. The gate is independent of the agent and always has the final say.
+ */
+export const LOW_ACCURACY_GUARD = MODEL_A.safety.noHarderBelowAccuracy;
+export const guardActive = (accuracy) => accuracy !== null && accuracy !== undefined && accuracy < LOW_ACCURACY_GUARD;
+export const permittedMask = (difficulty, accuracy = null) =>
+  ACTIONS.map((a) => isValidAction(difficulty, a) && !(guardActive(accuracy) && a.difficultyDirection > 0));
 
 export const AGENT_SETTINGS = Object.freeze({
   nStates: N_STATES_B,
@@ -66,9 +74,11 @@ export function makeAgent(saved, prior, random) {
 
 const NAMES = { target_angle_level: "target angle", target_zone_level: "target zone", repetitions_level: "repetitions" };
 
-function reasonText(executed, level, accuracy, explored) {
+function reasonText(executed, level, accuracy, explored, guarded) {
   const pct = accuracy === null ? 0 : Math.round(accuracy * 100);
   const perf = PERFORMANCE_LEVELS[level].toLowerCase();
+  if (guarded && executed.difficultyDirection === 0)
+    return `You reached ${pct}% of targets. For safety, the exercise never gets harder after a difficult set, so it stays the same.`;
   if (explored) return `You reached ${pct}% of targets. The agent is trying a different setting to learn what suits you best.`;
   if (executed.difficultyDirection > 0) return `You reached ${pct}% of targets (${perf}), so the agent made the ${NAMES[executed.dimension]} a little harder.`;
   if (executed.difficultyDirection < 0) return `You reached ${pct}% of targets (${perf}), so the agent made the ${NAMES[executed.dimension]} a little easier.`;
@@ -98,7 +108,7 @@ export class SessionLearner {
     const terminal = outcome === OUTCOME.SESSION_COMPLETED || outcome === OUTCOME.PATIENT_QUIT;
     const nextLevel = performanceLevel(obs.targetAccuracy);
     const nextIndex = stateIndexB(p.nextDifficulty, nextLevel);
-    const nextMask = terminal ? null : permittedMask(p.nextDifficulty);
+    const nextMask = terminal ? null : permittedMask(p.nextDifficulty, obs.targetAccuracy);
     this.agent.learn(p.stateIndex, p.action, reward.total, nextIndex, nextMask, { terminal, truncated: false });
     Object.assign(this.log[this.log.length - 1], { reward: reward.total, rewardParts: reward, outcome, nextStateIndex: nextIndex });
     this.pending = null;
@@ -113,18 +123,19 @@ export class SessionLearner {
 
     const level = performanceLevel(obs.targetAccuracy);
     const s = stateIndexB(this.difficulty, level);
-    const mask = permittedMask(this.difficulty);
+    const mask = permittedMask(this.difficulty, obs.targetAccuracy);
+    const guarded = guardActive(obs.targetAccuracy);
     const { action, explored } = this.agent.selectAction(s, mask, this.epsilon);
     const proposed = ACTIONS[action];
     // Safety gate (final say). The mask already holds only permitted actions, so no override — but check anyway.
-    const permitted = isValidAction(this.difficulty, proposed);
+    const permitted = mask[proposed.index];
     const executed = permitted ? proposed : KEEP;
     const next = applyAction(this.difficulty, executed);
     this.pending = { stateIndex: s, action: executed.index, nextDifficulty: next };
     const decision = {
-      policy: "dyna-q (model B)", proposed, executed, overridden: !permitted, explored,
+      policy: "dyna-q (model B)", proposed, executed, overridden: !permitted, explored, guardActive: guarded,
       performance: PERFORMANCE_LEVELS[level], stateIndex: s, before: { ...this.difficulty }, next,
-      qValues: Array.from(this.agent.q[s]), reason: reasonText(executed, level, obs.targetAccuracy, explored),
+      qValues: Array.from(this.agent.q[s]), reason: reasonText(executed, level, obs.targetAccuracy, explored, guarded),
     };
     this.log.push({ set: this.completedSets, stateIndex: s, performance: decision.performance, proposed: proposed.name, executed: executed.name, explored });
     this.difficulty = next;

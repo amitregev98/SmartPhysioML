@@ -7,9 +7,10 @@ always exists.
 """
 
 from dataclasses import dataclass
+import math
 from typing import Protocol
 
-from backend.core.actions import Action, action_effect
+from backend.core.actions import Action, action_effect, difficulty_direction
 from backend.core.difficulty import DifficultyConfig, DifficultyState
 from backend.core.transitions import is_valid_action
 
@@ -19,15 +20,24 @@ class SafetyContext:
     """Information available to safety rules at a decision point (simulation-only).
 
     Pain or fatigue inputs are not included: they need clinical approval.
+    `last_target_accuracy` is the observable hit rate of the set just completed (D-048);
+    None means "not provided", and constraints that need it then permit everything.
     """
 
     completed_sets: int  # sets completed in the current session, at least 1 at a decision
+    last_target_accuracy: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.completed_sets, int) or isinstance(self.completed_sets, bool):
             raise TypeError(f"completed_sets must be an int, got {self.completed_sets!r}")
         if self.completed_sets < 1:
             raise ValueError(f"completed_sets must be >= 1, got {self.completed_sets}")
+        accuracy = self.last_target_accuracy
+        if accuracy is not None:
+            if not isinstance(accuracy, (int, float)) or isinstance(accuracy, bool):
+                raise TypeError(f"last_target_accuracy must be a real number or None, got {accuracy!r}")
+            if not math.isfinite(accuracy) or not 0.0 <= accuracy <= 1.0:
+                raise ValueError(f"last_target_accuracy must be in [0, 1], got {accuracy!r}")
 
 
 class SafetyConstraint(Protocol):
@@ -78,6 +88,33 @@ class LevelRangeConstraint:
             if distance_after == 0 or distance_after < distance_before:
                 permitted.add(action)
         return frozenset(permitted)
+
+
+class NoHarderAfterLowAccuracyConstraint:
+    """SIMULATION-ONLY example (D-048, Proposed): after a set whose target accuracy is below
+    `threshold`, no action may make the exercise harder.
+
+    KEEP and every easier action stay permitted, so a safe fallback always exists. When the
+    context carries no accuracy, the constraint permits every action (it has nothing to judge).
+    The threshold is a [SIM] value, not a clinical limit.
+    """
+
+    def __init__(self, threshold: float, name: str = "no_harder_after_low_accuracy") -> None:
+        if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
+            raise TypeError(f"threshold must be a real number, got {threshold!r}")
+        if not math.isfinite(threshold) or not 0.0 < threshold <= 1.0:
+            raise ValueError(f"threshold must be in (0, 1], got {threshold!r}")
+        self.threshold = float(threshold)
+        self.name = name
+
+    def permitted_actions(
+        self, state: DifficultyState, config: DifficultyConfig, context: SafetyContext
+    ) -> frozenset[Action]:
+        """All actions, minus the harder ones when the last set's accuracy was low."""
+        accuracy = context.last_target_accuracy
+        if accuracy is None or accuracy >= self.threshold:
+            return frozenset(Action)
+        return frozenset(action for action in Action if difficulty_direction(action) <= 0)
 
 
 def _distance_to_range(level: int, low: int, high: int) -> int:

@@ -58,10 +58,11 @@ def run_episode_model_b(
             agent.decay_epsilon()
         return EpisodeLog(episode=episode, first_set_quit=True, steps=()), ()
     level = performance_level(first.observation.target_accuracy, performance)
+    accuracy = first.observation.target_accuracy  # given to the safety gate (D-048)
     levels = [level]
     steps: list[StepRecord] = []
     for t in range(1, n_sets):
-        context = SafetyContext(completed_sets=t)
+        context = SafetyContext(completed_sets=t, last_target_accuracy=accuracy)
         mask = selection_mask(state, context, gate, config, config.mask_mode)
         state_index = space.index_of(state, level)
         epsilon = agent.epsilon
@@ -91,7 +92,8 @@ def run_episode_model_b(
         if transition.is_terminal:
             next_mask = None
         else:
-            next_mask = selection_mask(next_state, SafetyContext(completed_sets=t + 1), gate, config, config.mask_mode)
+            next_context = SafetyContext(completed_sets=t + 1, last_target_accuracy=observation.target_accuracy)
+            next_mask = selection_mask(next_state, next_context, gate, config, config.mask_mode)
         if learn:
             agent.learn(
                 state_index,
@@ -125,7 +127,7 @@ def run_episode_model_b(
         levels.append(next_level)
         if transition.ends_episode:
             break
-        state, level = next_state, next_level
+        state, level, accuracy = next_state, next_level, observation.target_accuracy
     if learn and (
         config.epsilon_decay_trigger is EpsilonDecayTrigger.EVERY_EPISODE
         or steps[-1].reward_outcome is RewardOutcome.SESSION_COMPLETED

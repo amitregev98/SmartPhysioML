@@ -136,7 +136,7 @@
     <canvas id="canvas"></canvas>
 
     <div class="cam-top">
-      <button id="btn-exit" class="icon-btn" aria-label="Exit session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button id="btn-exit" class="end-btn" aria-label="End session"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>End</button>
       <div class="cam-title">
         <div class="eyebrow" id="cam-eyebrow">Step 1 of 2</div>
         <div class="title" id="cam-title">Calibration</div>
@@ -152,6 +152,16 @@
     <div class="countdown" id="countdown" hidden><div class="num" id="countdown-num">3</div><div>Get ready</div></div>
 
     <!-- calibration card -->
+    <!-- "End session?" confirmation; the exercise is paused while it is open -->
+    <div class="confirm-backdrop" id="end-confirm" hidden>
+      <div class="sheet confirm" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <div class="sheet-title" id="end-title">End session?</div>
+        <p class="confirm-text" id="end-text"></p>
+        <button id="btn-end-cancel" class="btn primary">Keep going</button>
+        <button id="btn-end-confirm" class="btn danger-soft">End session</button>
+      </div>
+    </div>
+
     <div class="sheet" id="calib-sheet">
       <div class="sheet-head">
         <svg class="ring" viewBox="0 0 64 64" role="img" aria-label="Calibration progress">

@@ -9,14 +9,14 @@ import {
 import { Calibration, ClockExercise, PHASE, RETURN_TIMEOUT_MS } from "../js/exercise.js";
 import { readFileSync } from "node:fs";
 import {
-  N_STATES, N_ACTIONS, INITIAL_STATE, stateIndex, validActions, applyAction, actionByName,
+  N_STATES, N_ACTIONS, INITIAL_STATE, ACTIONS, KEEP, stateIndex, validActions, applyAction, actionByName,
   hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState, repsOf,
 } from "../js/difficulty.js";
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
 import { DynaQAgent } from "../js/rl.js";
-import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf } from "../js/learner.js";
+import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf, permittedMask } from "../js/learner.js";
 
 let passed = 0;
 function test(name, fn) {
@@ -320,6 +320,35 @@ test("quitting midway: a terminal step with the quit penalty", () => {
   assert.equal(s.log.at(-1).outcome, "PATIENT_QUIT");
   assert.ok(s.log.at(-1).reward < 0);
   assert.equal(agent.realSteps, 1);
+});
+
+// --- Safety guard (D-048): no harder action after a low-accuracy set ---
+test("safety gate: permitted actions identical to Python's SafetyGate (360 cases)", () => {
+  for (const c of golden.guard) {
+    const mask = permittedMask(c.levels, c.accuracy);
+    assert.deepEqual(mask.flatMap((m, i) => (m ? [i] : [])), c.permitted, JSON.stringify(c));
+  }
+});
+
+test("spec test 3: after missed targets the trained agent never makes it harder (all 60 states, greedy and random)", () => {
+  for (const epsilon of [0, 1]) {
+    const agent = makeAgent(null, prior, Math.random);
+    for (let s = 0; s < 60; s++) {
+      const d = { target_angle_level: Math.floor(s / 12), target_zone_level: Math.floor(s / 4) % 3, repetitions_level: s % 4 };
+      for (const hits of [0, 1, Math.floor(repsOf(d) * 0.59)]) {
+        const dec = new SessionLearner(agent, d, 5, epsilon).afterSet(obsFull(d, hits));
+        assert.ok(dec.executed.difficultyDirection <= 0, `${JSON.stringify(d)} hits ${hits}: ${dec.executed.name}`);
+        assert.equal(dec.guardActive, true);
+      }
+    }
+  }
+});
+
+test("safety guard boundary: 60% accuracy is not low, so harder actions stay permitted", () => {
+  const d = { ...INITIAL_STATE };
+  assert.ok(permittedMask(d, 0.6).some((m, i) => m && ACTIONS[i].difficultyDirection > 0));
+  assert.ok(!permittedMask(d, 0.5999).some((m, i) => m && ACTIONS[i].difficultyDirection > 0));
+  assert.ok(permittedMask(d, 0)[KEEP.index]);
 });
 
 test("physiotherapist code: normalisation", () => {

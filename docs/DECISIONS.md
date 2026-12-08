@@ -594,3 +594,43 @@ decision-log IDs.
   gate (open, see below).
 - **Open:** whether to add a safety constraint for repeated LOW sets; whether epsilon 0.05 is acceptable
   with real patients; several seeds for the evaluation. All values are [SIM], not clinical.
+
+### D-048: Low-accuracy safety guard (no harder action after a low set)
+- **Status:** Proposed (project owner and Claude, 2026-12-08). Awaiting the partner's and the advisor's review.
+- **Context:** the specification's functional test 3 (section 4.10) expects that after repeated misses the
+  system makes the exercise easier. Checking the D-047 prior state by state showed that after a LOW set
+  the greedy agent chose an easier action in 31 of the 60 difficulty states, KEEP in 21, and a harder
+  action in 8 (all of them visited in training). The reward is never negative except for quitting, so the
+  agent does not always learn that "too hard" is bad (spec 4.4.3 asks for a negative reward there; open).
+- **Decision (proposal):**
+  1. New constraint `NoHarderAfterLowAccuracyConstraint(threshold)` in `backend/safety/constraints.py`:
+     when the last set's target accuracy is below the threshold, every harder action is removed; KEEP and
+     easier actions stay. `SafetyContext` gains an optional `last_target_accuracy` (None = constraint
+     inactive), so Model A code is unchanged. The Model B runner passes the accuracy.
+  2. Threshold 0.6 [SIM], equal to the Model B LOW threshold, so the action mask is a function of the
+     Model B state. Not a clinical value.
+  3. The prior is trained without the guard (unchanged from D-047) and the guard is enforced at run time
+     by the app's safety gate (`docs/js/learner.js`, golden-tested on 360 cases against `SafetyGate`).
+- **Seed check** (`scripts/check_low_accuracy_guard.py`; completion on 300 new patients per profile):
+
+  | Training seed | Variant | limited | fatigue_sensitive | gradually_improving |
+  |---|---|---|---|---|
+  | 2026 | trained with guard | 0.65 | 0.62 | 0.92 |
+  | 2026 | run-time guard (chosen) | 0.91 | 0.62 | 1.00 |
+  | 2026 | no guard | 0.91 | 0.62 | 1.00 |
+  | 11 | trained with guard | 0.91 | 0.26 | 1.00 |
+  | 11 | run-time guard (chosen) | 0.91 | 0.63 | 1.00 |
+  | 11 | no guard | 0.91 | 0.61 | 1.00 |
+  | 12 | trained with guard | 0.91 | 0.86 | 1.00 |
+  | 12 | run-time guard (chosen) | 0.91 | 0.82 | 1.00 |
+  | 12 | no guard | 0.90 | 0.67 | 0.99 |
+
+  The run-time guard was never worse than no guard; training with the guard was unstable across seeds.
+  The variant was chosen after seeing seed 2026, then checked on seeds 11 and 12.
+- **Finding:** the guard does not fix the fatigue-sensitive weakness. Those patients quit in sets 4–5
+  from accumulated fatigue, typically after sets with good accuracy, so an accuracy rule cannot see it
+  coming. Results also vary strongly between training seeds (fatigue_sensitive 0.61–0.82 without the
+  guard), so single-seed numbers must not be over-interpreted. A fatigue signal (for example slowing
+  repetition times) would be needed; this is the simulation-to-reality challenge of spec 4.8 (II).
+- **Alternatives considered:** a two-consecutive-low-sets rule (weaker: test 3 could still fail after one
+  low set); shaping the reward to be negative when too hard (changes D-034, left open).
