@@ -51,6 +51,7 @@ const state = {
 
   side: "right",
   mode: "idle",        // idle | calibrating | countdown | exercise | rest
+  paused: false,       // true while "End session?" is open
   detector: null,
   calibration: null,
   exercise: null,
@@ -331,10 +332,39 @@ function explainError(err) {
 // =====================================================================
 // CAMERA — calibration, countdown and exercise
 // =====================================================================
+// "End" asks for confirmation first, so an accidental tap doesn't end the session.
+// The exercise is paused while the question is open (no misses are counted).
 $("btn-exit").addEventListener("click", () => {
+  if (!state.session) { stopAll(); show("home"); return; }
+  const n = state.session.sets.length;
+  $("end-text").textContent = n === 0
+    ? "Nothing has been saved yet. You can start again any time."
+    : `Your ${n} completed ${n === 1 ? "set is" : "sets are"} saved. The adaptive agent will take into account that you stopped early.`;
+  state.paused = true;
+  $("end-confirm").hidden = false;
+  say("Paused.");
+});
+$("btn-end-cancel").addEventListener("click", resumeFromPause);
+$("btn-end-confirm").addEventListener("click", () => {
+  $("end-confirm").hidden = true;
+  state.paused = false;
   if (state.session && state.session.sets.length > 0) finishSession({ quit: true });
   else { stopAll(); show("home"); }
 });
+
+/** Continue after "Keep going": calibration restarts, the countdown restarts, and in a set a fresh target is shown. */
+function resumeFromPause() {
+  $("end-confirm").hidden = true;
+  state.paused = false;
+  const now = Math.max(performance.now(), state.lastTimestamp + 1);
+  if (state.mode === "calibrating") startCalibration();
+  else if (state.mode === "countdown") state.countdownStart = now;
+  else if (state.mode === "exercise" && state.exercise) {
+    if (state.setStats && state.setStats.done >= state.setStats.target) { endSet(); return; }
+    state.exercise.start(now); // the paused repetition is not counted
+    say("Reach to " + NUMBER_WORDS[state.exercise.hour % 12] + ".");
+  }
+}
 $("btn-mute").addEventListener("click", () => {
   setMuted(!isMuted());
   $("mute-waves").style.display = isMuted() ? "none" : "";
@@ -343,6 +373,8 @@ $("btn-mute").addEventListener("click", () => {
 
 function stopAll() {
   state.mode = "idle";
+  state.paused = false;
+  $("end-confirm").hidden = true;
   allowScreenOff();
   clearInterval(state.restTimer);
   stopCamera();
@@ -411,6 +443,7 @@ function loop() {
   $("ex-latency").textContent = Math.round(state.latencyMs) + " ms";
 
   drawMirroredVideo(ctx, video, W, H);
+  if (state.paused) return; // "End session?" is open
   if (!landmarks) { $("cam-warning").textContent = "Step into view of the camera"; return; }
 
   // 2. The exercising arm after smoothing
@@ -639,7 +672,7 @@ async function finishSession({ quit = false } = {}) {
     decisions: ses.decisions.map((d) => ({
       policy: d.policy, proposed: d.proposed.name, executed: d.executed.name,
       overridden: d.overridden, reason: d.reason, next: d.next,
-      ...(d.performance ? { performance: d.performance, explored: d.explored, stateIndex: d.stateIndex } : {}),
+      ...(d.performance ? { performance: d.performance, explored: d.explored, stateIndex: d.stateIndex, guardActive: d.guardActive } : {}),
     })),
     ...(ses.learner ? { learning: ses.learner.log } : {}),
   };

@@ -38,6 +38,7 @@ from backend.rl.dyna_q import DynaQAgent, DynaQConfig, ModelKind  # noqa: E402
 from backend.rl.q_learning import spec_example_config  # noqa: E402
 from backend.rl.model_b import ModelBStateSpace  # noqa: E402
 from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace  # noqa: E402
+from backend.safety.constraints import NoHarderAfterLowAccuracyConstraint  # noqa: E402
 from backend.safety.gate import SafetyGate  # noqa: E402
 from backend.simulation.patient import SyntheticPatient  # noqa: E402
 from backend.simulation.profiles import PROFILE_NAMES, get_profile  # noqa: E402
@@ -58,6 +59,18 @@ PLANNING_STEPS = 100  # spec Fig. 4 / Tsiakas setting; the strongest variant in 
 REWARD = "challenge"  # default reward + optimal-challenge term (spec 4.4.3 intent; counters the easy-bias, EXPERIMENTS 8.2)
 EVALUATION_SEED = 77  # new patients for the frozen evaluation (never seen in training)
 EVALUATION_SESSIONS = 300  # per profile and policy
+# D-048 (Proposed): after a set below this accuracy the gate forbids harder actions. Equal to the
+# Model B LOW threshold, so the action mask is a function of the Model B state. [SIM], not clinical.
+# The prior is trained WITHOUT the guard and the guard is enforced at run time (app and evaluation):
+# over seeds 2026/11/12 this was never worse than no guard, while training WITH the guard was
+# unstable across seeds (scripts/check_low_accuracy_guard.py, D-048).
+LOW_ACCURACY_GUARD = simulation_example_performance_config().medium_from
+
+
+def make_gate(difficulty, guard: bool) -> SafetyGate:
+    """Level bounds only, plus the low-accuracy guard when `guard` is True."""
+    constraints = [NoHarderAfterLowAccuracyConstraint(LOW_ACCURACY_GUARD)] if guard else []
+    return SafetyGate(difficulty, constraints)
 
 
 def reward_config():
@@ -79,11 +92,15 @@ def training_config() -> TrainingConfig:
     )
 
 
-def pretrain(model: str = "B") -> tuple[DynaQAgent, dict[str, object]]:
-    """Train one Dyna-Q agent (Model "A" or "B") on all profiles in round robin."""
+def pretrain(model: str = "B", guard: bool = True) -> tuple[DynaQAgent, dict[str, object]]:
+    """Train one Dyna-Q agent (Model "A" or "B") on all profiles in round robin.
+
+    The guard needs the last set's accuracy in the safety context, which only the Model B
+    runner provides; for Model A it has no effect.
+    """
     config = training_config()
     n_states = ModelBStateSpace(config.difficulty).size if model == "B" else StateSpace(config.difficulty).size
-    gate = SafetyGate(config.difficulty)  # level bounds only, as in the experiments' default
+    gate = make_gate(config.difficulty, guard)
     streams = make_streams(SEED)
     agent = DynaQAgent(
         n_states,
@@ -122,13 +139,19 @@ def _completed(log: EpisodeLog) -> int:
 
 
 def evaluate(agent_b: DynaQAgent, agent_a: DynaQAgent) -> dict[str, dict[str, dict[str, float]]]:
-    """Frozen evaluation on new patients: completion rate and mean difficulty index D per profile."""
+    """Frozen evaluation on new patients: completion rate and mean difficulty index D per profile.
+
+    The Model B prior is evaluated with the run-time guard (as the app runs it) and without it.
+    """
     config = training_config()
-    gate = SafetyGate(config.difficulty)
+    gate = make_gate(config.difficulty, guard=False)
+    guarded_gate = make_gate(config.difficulty, guard=True)
     performance = simulation_example_performance_config()
     space_a = StateSpace(config.difficulty)
+    model_b = {"dyna_q_model_b": (agent_b, guarded_gate), "dyna_q_model_b_no_guard": (agent_b, gate)}
     policies = {
         "dyna_q_model_b": None,
+        "dyna_q_model_b_no_guard": None,
         "dyna_q_model_a": GreedyAgentPolicy(agent_a, space_a),
         "rule_baseline": RuleBasedPolicy(simulation_example_rule_config()),
         "fixed_start": FixedPolicy(),
@@ -142,7 +165,8 @@ def evaluate(agent_b: DynaQAgent, agent_a: DynaQAgent) -> dict[str, dict[str, di
                 rng = np.random.default_rng([EVALUATION_SEED, profile_index, k])
                 patient = SyntheticPatient(get_profile(profile), rng)
                 if policy is None:
-                    log, _ = run_episode_model_b(agent_b, patient, gate, config, performance, k, learn=False)
+                    agent, agent_gate = model_b[name]
+                    log, _ = run_episode_model_b(agent, patient, agent_gate, config, performance, k, learn=False)
                 else:
                     log = run_policy_episode(policy, patient, gate, config, k, space=space_a)
                 completed += _completed(log)
@@ -157,7 +181,7 @@ def evaluate(agent_b: DynaQAgent, agent_a: DynaQAgent) -> dict[str, dict[str, di
 
 def build_prior() -> dict[str, object]:
     """The JSON document the web app loads."""
-    agent, stats = pretrain("B")
+    agent, stats = pretrain("B", guard=False)
     agent_a, _ = pretrain("A")
     q = agent.q_table
     return {
@@ -172,7 +196,8 @@ def build_prior() -> dict[str, object]:
             "reward": REWARD,
             "initialLevels": list(INITIAL_LEVELS),
             "setsPerSession": DEFAULT_SETS_PER_SESSION,
-            "safety": "level bounds only",
+            "safety": "trained with level bounds only; the app adds the low-accuracy guard at run time (D-048)",
+            "lowAccuracyGuard": LOW_ACCURACY_GUARD,
         },
         "stateModel": "B",
         "performanceThresholds": {
@@ -201,10 +226,10 @@ def main() -> None:
     OUTPUT.write_text(json.dumps(prior, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {OUTPUT.relative_to(ROOT)}: {prior['stats']}")
     results = prior["evaluation"]["results"]  # type: ignore[index]
-    print(f"{'profile':20s}" + "".join(f"{name:>24s}" for name in results))
+    print(f"{'profile':20s}" + "".join(f"{name:>26s}" for name in results))
     for profile in PROFILE_NAMES:
         cells = "".join(
-            "{:>24s}".format(f"{r[profile]['completion']:.2f} / D {r[profile]['meanDifficulty']:.2f}") for r in results.values()
+            "{:>26s}".format(f"{r[profile]['completion']:.2f} / D {r[profile]['meanDifficulty']:.2f}") for r in results.values()
         )
         print(f"{profile:20s}{cells}")
 
