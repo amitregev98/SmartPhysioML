@@ -1,9 +1,9 @@
 // =====================================================================
-// exercise.js — הלוגיקה של הכיול ושל תרגיל השעון
+// exercise.js — calibration and Clock Exercise logic
 // ---------------------------------------------------------------------
-// הקובץ לא יודע כלום על מצלמה או ציור. הוא מקבל נקודות ומספרים,
-// ומחליט: האם הכיול הסתיים? האם המשתמש הגיע למטרה? מה המטרה הבאה?
-// בגלל זה אפשר לבדוק אותו גם בלי טלפון (ראו tests/).
+// This file knows nothing about the camera or drawing. It receives points and numbers
+// and decides: has calibration finished? Did the user reach the target? What is the next target?
+// That is why it can be tested without a phone (see tests/).
 // =====================================================================
 
 import {
@@ -15,12 +15,12 @@ import {
 } from "./geometry.js";
 
 // ---------------------------------------------------------------------
-// כיול: המשתמש עומד עם יד למטה, ואנחנו מודדים את אורך הזרוע.
+// Calibration: the user stands with the arm down while we measure the arm length.
 // ---------------------------------------------------------------------
 export class Calibration {
   /**
-   * @param durationMs כמה זמן המשתמש צריך לעמוד יציב (במילישניות)
-   * @param maxRestAngle היד נחשבת "למטה" אם זווית הכתף קטנה מזה
+   * @param durationMs how long the user must stand still (milliseconds)
+   * @param maxRestAngle the arm counts as "down" when the shoulder angle is below this
    */
   constructor(durationMs = 1500, maxRestAngle = 30) {
     this.durationMs = durationMs;
@@ -36,8 +36,8 @@ export class Calibration {
   }
 
   /**
-   * נקרא בכל פריים. מחזיר { done, progress (0–1), message }.
-   * אם התנאים נשברים באמצע (יד עלתה / יצא מהפריים) — מתחילים מחדש.
+   * Called on every frame. Returns { done, progress (0–1), message }.
+   * If the conditions break midway (arm raised / left the frame), it starts over.
    */
   update(arm, elevation, now) {
     if (this.result) return { done: true, progress: 1, message: "" };
@@ -52,7 +52,7 @@ export class Calibration {
     }
 
     if (this.startTime === null) this.startTime = now;
-    // אורך הזרוע = כתף←מרפק + מרפק←שורש כף יד (עובד גם אם היד מעט כפופה)
+    // Arm length = shoulder→elbow + elbow→wrist (works even if the arm is slightly bent)
     this.armSamples.push(dist(arm.shoulder, arm.elbow) + dist(arm.elbow, arm.wrist));
     this.widthSamples.push(dist(arm.shoulder, arm.otherShoulder));
 
@@ -63,8 +63,8 @@ export class Calibration {
       this.result = {
         armLength,
         shoulderWidth,
-        // היחס הזה נשאר קבוע גם כשהמשתמש מתקרב/מתרחק מהטלפון,
-        // ולכן אפשר לחשב את גודל השעון מחדש בכל פריים לפי רוחב הכתפיים.
+        // This ratio stays constant when the user moves closer to or away from the phone,
+        // so the clock size can be recomputed on every frame from the shoulder width.
         armToShoulderRatio: armLength / shoulderWidth,
       };
       return { done: true, progress: 1, message: "" };
@@ -74,22 +74,31 @@ export class Calibration {
 }
 
 // ---------------------------------------------------------------------
-// תרגיל השעון: מטרה → הגעה והחזקה → הצלחה/פספוס → הורדת היד → מטרה חדשה
+// Clock Exercise: target → reach and hold → hit/miss → lower the arm → new target
 // ---------------------------------------------------------------------
+/**
+ * Safety net after a repetition: if the arm is not detected as lowered within this time, move on to the next repetition.
+ * Normally the patient lowers the arm within 1–2 seconds and the next target appears at once;
+ * this value only matters when something goes wrong (instruction not heard, unstable detection).
+ * ⚠ App value, not clinical — TBD, requires validation with a physiotherapist.
+ */
+export const RETURN_TIMEOUT_MS = 5000;
+
 export const PHASE = {
-  REACH: "reach",   // מחכים שהמשתמש יגיע למטרה
-  RETURN: "return", // החזרה הסתיימה (הצלחה או פספוס) — מחכים שיוריד את היד
+  REACH: "reach",   // waiting for the user to reach the target
+  RETURN: "return", // repetition ended (hit or miss) — waiting for the arm to be lowered
 };
 
 export class ClockExercise {
   /**
-   * @param side "right" או "left"
-   * @param opts.zoneFraction גודל אזור המטרה ביחס לרדיוס השעון (0.2 = 20%)
-   * @param opts.holdMs כמה זמן להחזיק את היד במטרה כדי שייחשב הצלחה
-   * @param opts.restAngle מתחת לזווית הזו היד נחשבת "למטה"
-   * @param opts.timeoutMs אחרי כמה זמן בלי הגעה החזרה נחשבת פספוס
-   * @param opts.pickHour פונקציה שבוחרת את השעה הבאה (מקבלת את הקודמת)
-   * @param opts.random פונקציית אקראיות (אפשר להחליף בבדיקות)
+   * @param side "right" or "left"
+   * @param opts.zoneFraction target zone size relative to the clock radius (0.2 = 20%)
+   * @param opts.holdMs how long the hand must stay in the target to count as a hit
+   * @param opts.restAngle below this angle the arm counts as "down"
+   * @param opts.timeoutMs time without reaching after which the repetition counts as a miss
+   * @param opts.returnTimeoutMs safety net: time after which the next repetition starts even if the arm was not detected as lowered
+   * @param opts.pickHour function that picks the next hour (receives the previous one)
+   * @param opts.random random function (can be replaced in tests)
    */
   constructor(side, opts = {}) {
     this.side = side;
@@ -97,17 +106,18 @@ export class ClockExercise {
     this.holdMs = opts.holdMs ?? 600;
     this.restAngle = opts.restAngle ?? 30;
     this.timeoutMs = opts.timeoutMs ?? 8000;
+    this.returnTimeoutMs = opts.returnTimeoutMs ?? RETURN_TIMEOUT_MS;
     this.flashMs = 700;
     this.random = opts.random ?? Math.random;
     this.pickHour = opts.pickHour ?? ((prev) => this.randomHour(prev));
 
-    this.reps = []; // היסטוריית החזרות — זה המידע שמשמש את אלגוריתם ההתאמה
+    this.reps = []; // repetition history — the data used by the adaptation algorithm
     this.phase = null;
     this.hour = null;
     this.lastHit = false;
   }
 
-  /** ברירת מחדל: מטרה אקראית מהצד של היד, שונה מהקודמת. */
+  /** Default: a random target on the arm's side, different from the previous one. */
   randomHour(prev) {
     const options = reachableHours(this.side).filter((h) => h !== prev);
     return options[Math.floor(this.random() * options.length)];
@@ -122,9 +132,16 @@ export class ClockExercise {
     this.resultAt = null;
   }
 
-  /** האם החזרה הנוכחית הסתיימה והמשתמש כבר הוריד את היד (מוכן למטרה הבאה). */
+  /** Has the current repetition ended and the arm been lowered (ready for the next target)? */
   readyForNext(elevation, now) {
-    return this.phase === PHASE.RETURN && elevation < this.restAngle && now - this.resultAt > this.flashMs;
+    if (this.phase !== PHASE.RETURN) return false;
+    const lowered = elevation < this.restAngle && now - this.resultAt > this.flashMs;
+    return lowered || this.returnTimedOut(now);
+  }
+
+  /** Safety net: the arm was not detected as lowered in time → continue anyway so the exercise never gets stuck. */
+  returnTimedOut(now) {
+    return this.phase === PHASE.RETURN && now - this.resultAt >= this.returnTimeoutMs;
   }
 
   finishRep(hit, now) {
@@ -143,9 +160,9 @@ export class ClockExercise {
   }
 
   /**
-   * נקרא בכל פריים.
-   * @returns אירוע סיום חזרה { hit, hour, requiredAngle, timeToReachMs, maxElevation }
-   *          או null אם לא קרה כלום מיוחד בפריים הזה.
+   * Called on every frame.
+   * @returns a repetition-end event { hit, hour, requiredAngle, timeToReachMs, maxElevation }
+   *          or null if nothing special happened in this frame.
    */
   update(wrist, elevation, center, radius, now) {
     if (this.phase === PHASE.RETURN) return null;
@@ -156,7 +173,7 @@ export class ClockExercise {
     const inside = dist(wrist, targetPos) <= this.zoneFraction * radius;
 
     if (!inside) {
-      this.holdStart = null; // יצא מהמטרה — מתחילים את ההחזקה מחדש
+      this.holdStart = null; // left the target — restart the hold
       if (now - this.targetShownAt >= this.timeoutMs) return this.finishRep(false, now);
       return null;
     }
@@ -165,7 +182,7 @@ export class ClockExercise {
     return null;
   }
 
-  /** מצב התצוגה של המטרה: reach / hold / done / miss */
+  /** Display state of the target: reach / hold / done / miss */
   targetView(radius, now) {
     if (!this.hour) return null;
     let state = "reach";

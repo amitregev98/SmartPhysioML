@@ -1,8 +1,8 @@
 // =====================================================================
-// firebase-config.js — הפרטים המזהים של פרויקט ה-Firebase
+// firebase-config.js — identifiers of the Firebase project
 // ---------------------------------------------------------------------
-// אין כאן סוד: כל אפליקציית Web שמשתמשת ב-Firebase חושפת את הפרטים האלה.
-// ההגנה על הנתונים היא כללי האבטחה (firestore.rules) שמוגדרים ב-Firebase.
+// Nothing secret here: every web app that uses Firebase exposes these values.
+// Data is protected by the security rules (firestore.rules) configured in Firebase.
 // =====================================================================
 
 export const firebaseConfig = {

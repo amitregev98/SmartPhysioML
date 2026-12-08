@@ -1,19 +1,22 @@
 // =====================================================================
-// בדיקות ללוגיקה (בלי מצלמה). הרצה מהמחשב:
+// Logic tests (no camera). Run from the computer:
 //   node docs/tests/logic.test.mjs
 // =====================================================================
 import assert from "node:assert/strict";
 import {
   angleBetween, shoulderElevation, clockPosition, hourToElevation, median,
 } from "../js/geometry.js";
-import { Calibration, ClockExercise, PHASE } from "../js/exercise.js";
+import { Calibration, ClockExercise, PHASE, RETURN_TIMEOUT_MS } from "../js/exercise.js";
 import { readFileSync } from "node:fs";
 import {
   N_STATES, N_ACTIONS, INITIAL_STATE, stateIndex, validActions, applyAction, actionByName,
-  hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState,
+  hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState, repsOf,
 } from "../js/difficulty.js";
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
+import { rewardForStep } from "../js/reward.js";
+import { DynaQAgent } from "../js/rl.js";
+import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf } from "../js/learner.js";
 
 let passed = 0;
 function test(name, fn) {
@@ -23,26 +26,26 @@ function test(name, fn) {
 }
 const near = (a, b, eps = 0.5) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 
-// --- גאומטריה ---
-test("זווית בין וקטורים", () => {
+// --- Geometry ---
+test("angle between vectors", () => {
   near(angleBetween({ x: 1, y: 0 }, { x: 0, y: 1 }), 90);
   near(angleBetween({ x: 1, y: 0 }, { x: -1, y: 0 }), 180);
 });
 
 const shoulder = { x: 500, y: 400 };
-const hip = { x: 500, y: 800 }; // אגן מתחת לכתף
-test("יד למטה = 0°", () => near(shoulderElevation(shoulder, hip, { x: 500, y: 700 }), 0));
-test("יד לצד = 90°", () => near(shoulderElevation(shoulder, hip, { x: 800, y: 400 }), 90));
-test("יד למעלה = 180°", () => near(shoulderElevation(shoulder, hip, { x: 500, y: 100 }), 180));
+const hip = { x: 500, y: 800 }; // hip below the shoulder
+test("arm down = 0°", () => near(shoulderElevation(shoulder, hip, { x: 500, y: 700 }), 0));
+test("arm to the side = 90°", () => near(shoulderElevation(shoulder, hip, { x: 800, y: 400 }), 90));
+test("arm up = 180°", () => near(shoulderElevation(shoulder, hip, { x: 500, y: 100 }), 180));
 
-test("מיקומי שעון", () => {
+test("clock positions", () => {
   const c = { x: 0, y: 0 };
   const p12 = clockPosition(c, 100, 12); near(p12.x, 0); near(p12.y, -100);
   const p3 = clockPosition(c, 100, 3); near(p3.x, 100); near(p3.y, 0);
   const p9 = clockPosition(c, 100, 9); near(p9.x, -100); near(p9.y, 0);
 });
 
-test("שעה → זווית נדרשת", () => {
+test("hour → required angle", () => {
   assert.equal(hourToElevation(3, "right"), 90);
   assert.equal(hourToElevation(12, "right"), 180);
   assert.equal(hourToElevation(4, "right"), 60);
@@ -51,20 +54,20 @@ test("שעה → זווית נדרשת", () => {
   assert.equal(hourToElevation(8, "left"), 60);
 });
 
-test("השעה על השעון מתאימה לזווית שנמדדת", () => {
-  // יד ימין שמגיעה בדיוק לשעה 2 צריכה להימדד כ-120°
+test("the clock hour matches the measured angle", () => {
+  // a right arm reaching exactly 2 o'clock must measure 120°
   const wrist = clockPosition(shoulder, 300, 2);
   near(shoulderElevation(shoulder, hip, wrist), hourToElevation(2, "right"));
   const wristL = clockPosition(shoulder, 300, 10);
   near(shoulderElevation(shoulder, hip, wristL), hourToElevation(10, "left"));
 });
 
-test("חציון", () => {
+test("median", () => {
   assert.equal(median([3, 1, 2]), 2);
   assert.equal(median([4, 1, 3, 2]), 2.5);
 });
 
-// --- כיול ---
+// --- Calibration ---
 const armDown = {
   visible: true,
   shoulder: { x: 500, y: 400 },
@@ -74,7 +77,7 @@ const armDown = {
   otherShoulder: { x: 300, y: 400 },
 };
 
-test("כיול מסתיים אחרי הזמן ומחשב אורך זרוע", () => {
+test("calibration finishes after the hold time and computes the arm length", () => {
   const cal = new Calibration(1000);
   assert.equal(cal.update(armDown, 0, 0).done, false);
   assert.equal(cal.update(armDown, 0, 500).done, false);
@@ -83,16 +86,16 @@ test("כיול מסתיים אחרי הזמן ומחשב אורך זרוע", () 
   assert.equal(cal.result.armToShoulderRatio, 1.5);
 });
 
-test("כיול מתאפס אם היד עולה באמצע", () => {
+test("calibration resets if the arm is raised midway", () => {
   const cal = new Calibration(1000);
   cal.update(armDown, 0, 0);
-  cal.update(armDown, 60, 500); // יד עלתה
+  cal.update(armDown, 60, 500); // arm raised
   assert.equal(cal.update(armDown, 0, 1000).done, false);
   assert.equal(cal.update(armDown, 0, 2000).done, true);
 });
 
-// --- תרגיל ---
-test("חזרה מוצלחת: הגעה, החזקה, הורדה, מטרה חדשה", () => {
+// --- Exercise ---
+test("successful repetition: reach, hold, lower, new target", () => {
   const ex = new ClockExercise("right", { holdMs: 600, random: () => 0 });
   ex.start(0);
   const hour = ex.hour;
@@ -101,9 +104,9 @@ test("חזרה מוצלחת: הגעה, החזקה, הורדה, מטרה חדשה
   const target = clockPosition(center, radius, hour);
   const far = { x: 0, y: 0 };
 
-  assert.equal(ex.update(far, 10, center, radius, 100), null);       // רחוק
+  assert.equal(ex.update(far, 10, center, radius, 100), null);       // far
   assert.equal(ex.targetView(radius, 100).state, "reach");
-  assert.equal(ex.update(target, 150, center, radius, 1000), null);  // נכנס
+  assert.equal(ex.update(target, 150, center, radius, 1000), null);  // entered
   assert.equal(ex.targetView(radius, 1000).state, "hold");
   const rep = ex.update(target, 150, center, radius, 1600);          // 600ms
   assert.equal(rep.hit, true);
@@ -112,15 +115,15 @@ test("חזרה מוצלחת: הגעה, החזקה, הורדה, מטרה חדשה
   assert.equal(ex.phase, PHASE.RETURN);
   assert.equal(ex.targetView(radius, 1700).state, "done");
 
-  assert.equal(ex.readyForNext(10, 2000), false);  // עוד בהבהוב ההצלחה
-  assert.equal(ex.readyForNext(60, 2400), false);  // היד עדיין למעלה
-  assert.equal(ex.readyForNext(10, 2400), true);   // היד ירדה
+  assert.equal(ex.readyForNext(10, 2000), false);  // still in the success flash
+  assert.equal(ex.readyForNext(60, 2400), false);  // arm still up
+  assert.equal(ex.readyForNext(10, 2400), true);   // arm lowered
   ex.start(2400);
-  assert.notEqual(ex.hour, hour);                   // מטרה חדשה ושונה
+  assert.notEqual(ex.hour, hour);                   // a new, different target
   assert.equal(ex.reps.length, 1);
 });
 
-test("פספוס אחרי זמן קצוב", () => {
+test("miss after the time limit", () => {
   const ex = new ClockExercise("right", { timeoutMs: 5000, pickHour: () => 3 });
   ex.start(0);
   assert.equal(ex.update({ x: 0, y: 0 }, 40, shoulder, 300, 4000), null);
@@ -131,28 +134,48 @@ test("פספוס אחרי זמן קצוב", () => {
   assert.equal(ex.targetView(300, 5100).state, "miss");
 });
 
-test("יציאה מהמטרה מאפסת את ההחזקה", () => {
+test("safety net: after a repetition, if the arm is not detected as lowered within 5 seconds — move on", () => {
+  assert.equal(RETURN_TIMEOUT_MS, 5000);
+  const ex = new ClockExercise("right", { timeoutMs: 8000, pickHour: () => 3 });
+  ex.start(0);
+  ex.update({ x: 0, y: 0 }, 70, shoulder, 300, 8000);       // miss at 8 seconds
+  assert.equal(ex.readyForNext(70, 9000), false);            // arm still up
+  assert.equal(ex.readyForNext(70, 12999), false);           // not 5 seconds yet
+  assert.equal(ex.readyForNext(70, 13000), true);            // 5 seconds → move on
+  assert.equal(ex.returnTimedOut(13000), true);
+  assert.equal(ex.readyForNext(Infinity, 13000), true);      // also when the arm is not detected at all
+});
+
+test("safety net leaves normal behaviour unchanged: arm lowered → continue at once", () => {
+  const ex = new ClockExercise("right", { timeoutMs: 8000, pickHour: () => 3 });
+  ex.start(0);
+  ex.update({ x: 0, y: 0 }, 70, shoulder, 300, 8000);
+  assert.equal(ex.readyForNext(10, 8800), true);
+  assert.equal(ex.returnTimedOut(8800), false);
+});
+
+test("leaving the target resets the hold", () => {
   const ex = new ClockExercise("left", { holdMs: 600, random: () => 0.5 });
   ex.start(0);
   const radius = 300;
   const target = clockPosition(shoulder, radius, ex.hour);
   ex.update(target, 120, shoulder, radius, 100);
-  ex.update({ x: 0, y: 0 }, 120, shoulder, radius, 400); // יצא
+  ex.update({ x: 0, y: 0 }, 120, shoulder, radius, 400); // left
   assert.equal(ex.update(target, 120, shoulder, radius, 800), null);
   assert.equal(ex.update(target, 120, shoulder, radius, 1300), null);
   assert.ok(ex.update(target, 120, shoulder, radius, 1400).hit);
 });
 
-// --- Model A: השוואה מלאה מול ה-Python של עמית (golden) ---
-// הקובץ golden נוצר מהקוד האמיתי ב-backend/ (scripts/export_web_model.py).
+// --- Model A: full comparison with the backend's Python (golden) ---
+// The golden file is generated from the real backend/ code (scripts/export_web_model.py).
 const golden = JSON.parse(readFileSync(new URL("./golden/model_a_golden.json", import.meta.url), "utf8"));
 
-test("מספר המצבים זהה ל-Python", () => {
+test("number of states matches Python", () => {
   assert.equal(N_STATES, golden.nStates);
   assert.equal(N_ACTIONS, 7);
 });
 
-test("לכל 60 המצבים: אינדקס, פעולות תקינות ומצב הבא — זהים ל-Python", () => {
+test("all 60 states: index, valid actions and next state — identical to Python", () => {
   for (const g of golden.states) {
     const s = g.levels;
     assert.equal(stateIndex(s), g.index);
@@ -161,7 +184,7 @@ test("לכל 60 המצבים: אינדקס, פעולות תקינות ומצב �
   }
 });
 
-test("כלל הבסיס (rule baseline) מציע בדיוק את מה שה-Python מציע", () => {
+test("rule baseline proposes exactly what Python proposes", () => {
   for (const g of golden.states) {
     for (const [acc, expected] of Object.entries(g.ruleProposal)) {
       assert.equal(proposeRule(g.levels, Number(acc)).name, expected, `${JSON.stringify(g.levels)} @ ${acc}`);
@@ -169,7 +192,7 @@ test("כלל הבסיס (rule baseline) מציע בדיוק את מה שה-Pytho
   }
 });
 
-test("פעולה לא תקינה זורקת שגיאה, ושער הבטיחות מחליף ב-KEEP", () => {
+test("an invalid action throws, and the safety gate replaces it with KEEP", () => {
   const corner = { target_angle_level: 0, target_zone_level: 0, repetitions_level: 0 };
   assert.throws(() => applyAction(corner, actionByName("DECREASE_ANGLE")));
   const g = safetyGate(corner, actionByName("DECREASE_ANGLE"));
@@ -177,15 +200,15 @@ test("פעולה לא תקינה זורקת שגיאה, ושער הבטיחות 
   assert.equal(g.overridden, true);
 });
 
-test("החלטה: הצעה → בטיחות → מצב הבא", () => {
+test("decision: proposal → safety → next state", () => {
   const r = decide(INITIAL_STATE, { accuracy: 1 });
   assert.equal(r.executed.name, "INCREASE_ANGLE");
   assert.equal(r.next.target_angle_level, INITIAL_STATE.target_angle_level + 1);
   assert.equal(decide(INITIAL_STATE, { accuracy: 0.75 }).executed.name, "KEEP");
-  assert.equal(decide(INITIAL_STATE, { accuracy: 0.2 }).executed.name, "INCREASE_ZONE"); // אזור גדול יותר = קל יותר
+  assert.equal(decide(INITIAL_STATE, { accuracy: 0.2 }).executed.name, "INCREASE_ZONE"); // larger zone = easier
 });
 
-test("גאומטריה D1: שעה לפי זווית, ורדיוס אזור לפי יחס המיתר", () => {
+test("D1 geometry: hour from angle, zone radius from the chord relation", () => {
   assert.equal(hourForAngle(90, "right"), 3);
   assert.equal(hourForAngle(30, "right"), 5);
   assert.equal(hourForAngle(150, "right"), 1);
@@ -197,20 +220,110 @@ test("גאומטריה D1: שעה לפי זווית, ורדיוס אזור לפ�
       const s = { ...INITIAL_STATE, target_angle_level: a };
       assert.equal(hourToElevation(targetHour(s, side), side), angleDeg(s));
     }
-  // הערכים מ-EXERCISE_GEOMETRY.md §5.4: tau = 5, 10, 15 → r_z = 0.0872, 0.1743, 0.2611
+  // values from EXERCISE_GEOMETRY.md §5.4: tau = 5, 10, 15 → r_z = 0.0872, 0.1743, 0.2611
   const rz = [0, 1, 2].map((z) => zoneRadiusFraction({ ...INITIAL_STATE, target_zone_level: z }).toFixed(4));
   assert.deepEqual(rz, ["0.0872", "0.1743", "0.2611"]);
 });
 
-test("מצב שמור בפורמט ישן או חסר → מצב ההתחלה", () => {
+test("saved state in an old format or missing → the starting state", () => {
   assert.deepEqual(normalizeState({ angleLevel: 3, zoneLevel: 1, repsLevel: 2 }), INITIAL_STATE);
   assert.deepEqual(normalizeState(undefined), INITIAL_STATE);
   assert.deepEqual(normalizeState({ target_angle_level: 4, target_zone_level: 0, repetitions_level: 3 }),
     { target_angle_level: 4, target_zone_level: 0, repetitions_level: 3 });
 });
 
-test("קוד פיזיותרפיסטית: נרמול", () => {
-  // הפונקציה לא תלויה ב-Firebase, אז בודקים עותק שלה
+// --- Reward, Model B and Dyna-Q: comparison with Python (golden) ---
+const close = (a, b, eps = 1e-12) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
+
+test("Reward: 21 cases — identical to backend/reward/set_reward.py", () => {
+  for (const c of golden.reward) {
+    const r = rewardForStep(c.observation, c.outcome);
+    close(r.total, c.total);
+    assert.deepEqual(r.missing, c.missing);
+  }
+});
+
+test("Reward: an inconsistent observation throws (like InvalidObservationError)", () => {
+  const ok = { requiredRepetitions: 5, completedRepetitions: 5, completed: true, earlyTermination: false, targetAccuracy: 1, movementQuality: null, completionTimeS: 10 };
+  assert.throws(() => rewardForStep({ ...ok, completed: false }, "CONTINUE"));
+  assert.throws(() => rewardForStep({ ...ok, targetAccuracy: 1.2 }, "CONTINUE"));
+  assert.throws(() => rewardForStep(ok, "PATIENT_QUIT"));
+});
+
+test("Model B: performance level and state index — identical to Python", () => {
+  for (const c of golden.performance) assert.equal(PERFORMANCE_LEVELS[performanceLevel(c.accuracy)], c.level);
+  for (const c of golden.modelB) assert.equal(stateIndexB(c.levels, PERFORMANCE_LEVELS.indexOf(c.performance)), c.index);
+  assert.equal(N_STATES_B, 180);
+});
+
+test("Dyna-Q: learning and planning trace — every Q value identical to backend/rl/dyna_q.py", () => {
+  const g = golden.learning;
+  const agent = new DynaQAgent({ nStates: g.nStates, nActions: g.nActions, learningRate: 0.1, discount: 0.9, planningSteps: 0, initialQ: 0 });
+  for (const step of g.trace) {
+    if (step.kind === "learn") agent.learn(step.s, step.a, step.r, step.s2, step.mask, { terminal: step.terminal, truncated: step.truncated });
+    else agent.planPair(step.s, step.a);
+    step.q.forEach((row, s) => row.forEach((v, a) => close(agent.q[s][a], v)));
+  }
+  assert.deepEqual(Array.from({ length: g.nStates }, (_, s) => agent.greedyAction(s, g.partMask)), g.greedyPartMask);
+});
+
+test("Dyna-Q: saving and loading (Firebase) restore the table and the model", () => {
+  const agent = new DynaQAgent({ nStates: 4, nActions: 7, learningRate: 0.1, discount: 0.9, planningSteps: 3, random: () => 0.3 });
+  agent.learn(0, 1, 2, 1, [true, true, false, true, false, true, false], { terminal: false, truncated: false });
+  agent.learn(1, 0, -1, 2, null, { terminal: true, truncated: false });
+  const back = DynaQAgent.fromJSON(JSON.parse(JSON.stringify(agent.toJSON())), { nStates: 4, nActions: 7, learningRate: 0.1, discount: 0.9, planningSteps: 3 });
+  agent.q.forEach((row, s) => row.forEach((v, a) => close(back.q[s][a], v, 1e-6)));
+  assert.deepEqual(back.observedPairs, agent.observedPairs);
+  assert.equal(back.realSteps, 2);
+});
+
+test("Dyna-Q: never picks an action the mask forbids", () => {
+  const agent = new DynaQAgent({ nStates: 1, nActions: 7, learningRate: 0.1, discount: 0.9, planningSteps: 0, random: Math.random });
+  agent.q[0][2] = 100; // the most "valuable" action — but forbidden
+  const mask = [true, true, false, true, false, true, false];
+  for (let i = 0; i < 500; i++) assert.ok(mask[agent.selectAction(0, mask, 0.5).action]);
+  assert.notEqual(agent.greedyAction(0, mask), 2);
+});
+
+const prior = JSON.parse(readFileSync(new URL("../js/model/dyna_q_prior.json", import.meta.url), "utf8"));
+const obsFull = (d, hits) => observationOf({ difficulty: d, done: repsOf(d), hits, totalTimeMs: repsOf(d) * 3000 });
+
+test("full session: 4 decisions, 4 learning steps, the last one terminal", () => {
+  const agent = makeAgent(null, prior, () => 0.5);
+  const s = new SessionLearner(agent, INITIAL_STATE, 5, 0);
+  let d = { ...INITIAL_STATE };
+  const decisions = [];
+  for (let set = 1; set <= 5; set++) {
+    const dec = s.afterSet(obsFull(d, repsOf(d)));
+    if (set < 5) { assert.ok(dec); assert.ok(dec.next); d = dec.next; decisions.push(dec); } else assert.equal(dec, null);
+  }
+  assert.equal(decisions.length, 4);
+  assert.equal(agent.realSteps, 4);
+  assert.equal(s.log.at(-1).outcome, "SESSION_COMPLETED");
+  assert.ok(agent.planningUpdates >= 4 * 100);
+});
+
+test("Model B reacts to performance: different state after a good set and after a failed set", () => {
+  const agent = makeAgent(null, prior, () => 0.5);
+  const good = new SessionLearner(agent, INITIAL_STATE, 5, 0).afterSet(obsFull(INITIAL_STATE, repsOf(INITIAL_STATE)));
+  const bad = new SessionLearner(agent, INITIAL_STATE, 5, 0).afterSet(obsFull(INITIAL_STATE, 0));
+  assert.equal(good.performance, "HIGH");
+  assert.equal(bad.performance, "LOW");
+  assert.notEqual(good.stateIndex, bad.stateIndex);
+});
+
+test("quitting midway: a terminal step with the quit penalty", () => {
+  const agent = makeAgent(null, prior, () => 0.5);
+  const s = new SessionLearner(agent, INITIAL_STATE, 5, 0);
+  const dec = s.afterSet(obsFull(INITIAL_STATE, 4));
+  s.quit(observationOf({ difficulty: dec.next, done: 1, hits: 0, totalTimeMs: 8000, quit: true }));
+  assert.equal(s.log.at(-1).outcome, "PATIENT_QUIT");
+  assert.ok(s.log.at(-1).reward < 0);
+  assert.equal(agent.realSteps, 1);
+});
+
+test("physiotherapist code: normalisation", () => {
+  // the function doesn't depend on Firebase, so a copy of it is tested
   const normalizeCode = (raw) => {
     const s = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     return s.length === 6 ? s.slice(0, 3) + "-" + s.slice(3) : null;
@@ -220,7 +333,7 @@ test("קוד פיזיותרפיסטית: נרמול", () => {
   assert.equal(normalizeCode("K7P"), null);
 });
 
-test("טקסט 'אימון אחרון'", () => {
+test("'last trained' text", () => {
   const today = new Date(2026, 11, 5, 20);
   assert.equal(lastTrainedText([], today), "Not trained yet");
   assert.equal(lastTrainedText([{ date: new Date(2026, 11, 5, 9).toISOString() }], today), "Trained today");
@@ -228,4 +341,4 @@ test("טקסט 'אימון אחרון'", () => {
   assert.equal(lastTrainedText([{ date: new Date(2026, 11, 1, 9).toISOString() }], today), "Last: 4 days ago");
 });
 
-console.log(`\nכל ${passed} הבדיקות עברו ✔`);
+console.log(`\nAll ${passed} tests passed ✔`);

@@ -1,0 +1,152 @@
+// =====================================================================
+// learner.js — Dyna-Q with Model B inside a real session
+// (JavaScript port of backend/training/model_b_runner.py, run_episode_model_b)
+// ---------------------------------------------------------------------
+// Each arm of each patient has its own Dyna-Q agent (a personal Q-table). It starts from the table
+// pre-trained in simulation (model/dyna_q_prior.json) and keeps learning from the patient.
+//
+// State (Model B) = difficulty level (Model A) + performance level of the last set:
+//   p = LOW / MEDIUM / HIGH by hit rate (thresholds from Python: 0.6, 0.9)
+//   index_B = index_A · 3 + p          (180 states)
+//
+// Timing (D-023, as in Python):
+//   Set 1 is played at the starting level, with no decision.
+//   After set t (t = 1..N−1): the agent proposes an action → safety gate → level of set t+1.
+//   The result of set t+1 gives both this decision's reward and the next p → learning.
+//   After the last set: learning (SESSION_COMPLETED, terminal), no decision.
+//   Quitting midway: learning with PATIENT_QUIT (terminal, quit penalty).
+// =====================================================================
+
+import { MODEL_A } from "./model/model_a.js";
+import { ACTIONS, N_ACTIONS, KEEP, stateIndex, isValidAction, applyAction, repsOf } from "./difficulty.js";
+import { DynaQAgent } from "./rl.js";
+import { rewardForStep, OUTCOME } from "./reward.js";
+
+const PERF = MODEL_A.performance;
+const LEARN = MODEL_A.learning;
+export const PERFORMANCE_LEVELS = PERF.levels; // ["LOW", "MEDIUM", "HIGH"]
+export const N_STATES_B = PERF.nStatesModelB;
+
+/** Performance level from the hit rate (null = no repetition performed → LOW). */
+export function performanceLevel(accuracy) {
+  if (accuracy === null || accuracy === undefined) return 0;
+  if (accuracy >= PERF.highFrom) return 2;
+  if (accuracy >= PERF.mediumFrom) return 1;
+  return 0;
+}
+
+export const stateIndexB = (difficulty, level) => stateIndex(difficulty) * PERFORMANCE_LEVELS.length + level;
+
+/** Safety gate with no extra constraints: permitted = valid within the level range (like an empty SafetyGate in Python). */
+export const permittedMask = (difficulty) => ACTIONS.map((a) => isValidAction(difficulty, a));
+
+export const AGENT_SETTINGS = Object.freeze({
+  nStates: N_STATES_B,
+  nActions: N_ACTIONS,
+  learningRate: LEARN.learningRate,
+  discount: LEARN.discount,
+  planningSteps: LEARN.planningSteps,
+  initialQ: LEARN.initialQ,
+});
+
+/** Loads the pre-trained Q-table (a JSON file generated from Python). */
+export async function loadPrior(url = new URL("./model/dyna_q_prior.json", import.meta.url)) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`could not load the pre-trained agent (${res.status})`);
+  return res.json();
+}
+
+/** Agent for one arm: from Firebase if saved, otherwise a copy of the pre-trained table. */
+export function makeAgent(saved, prior, random) {
+  if (saved && Array.isArray(saved.q) && saved.q.length === N_STATES_B * N_ACTIONS)
+    return DynaQAgent.fromJSON(saved, { ...AGENT_SETTINGS, random });
+  if (!prior || prior.nStates !== N_STATES_B || prior.nActions !== N_ACTIONS) throw new Error("pre-trained agent does not match Model B");
+  return new DynaQAgent({ ...AGENT_SETTINGS, q: prior.q, random });
+}
+
+const NAMES = { target_angle_level: "target angle", target_zone_level: "target zone", repetitions_level: "repetitions" };
+
+function reasonText(executed, level, accuracy, explored) {
+  const pct = accuracy === null ? 0 : Math.round(accuracy * 100);
+  const perf = PERFORMANCE_LEVELS[level].toLowerCase();
+  if (explored) return `You reached ${pct}% of targets. The agent is trying a different setting to learn what suits you best.`;
+  if (executed.difficultyDirection > 0) return `You reached ${pct}% of targets (${perf}), so the agent made the ${NAMES[executed.dimension]} a little harder.`;
+  if (executed.difficultyDirection < 0) return `You reached ${pct}% of targets (${perf}), so the agent made the ${NAMES[executed.dimension]} a little easier.`;
+  return `You reached ${pct}% of targets (${perf}). The agent learned that this level suits you, so it stays the same.`;
+}
+
+/**
+ * One session of one arm. Usage:
+ *   const s = new SessionLearner(agent, startDifficulty, setsPerSession)
+ *   after each completed set: s.afterSet(observation)  → decision for the next set (or null after the last)
+ *   if the patient quits:     s.quit(partialObservation)
+ */
+export class SessionLearner {
+  constructor(agent, difficulty, setsPerSession, epsilon = LEARN.onlineEpsilon) {
+    this.agent = agent;
+    this.difficulty = { ...difficulty };
+    this.sets = setsPerSession;
+    this.epsilon = epsilon;
+    this.completedSets = 0;
+    this.pending = null; // the latest decision, waiting for the next set's result to learn from it
+    this.log = [];       // what the agent decided and learned (saved with the session for later analysis)
+  }
+
+  _learnPending(obs, outcome) {
+    const p = this.pending;
+    const reward = rewardForStep(obs, outcome);
+    const terminal = outcome === OUTCOME.SESSION_COMPLETED || outcome === OUTCOME.PATIENT_QUIT;
+    const nextLevel = performanceLevel(obs.targetAccuracy);
+    const nextIndex = stateIndexB(p.nextDifficulty, nextLevel);
+    const nextMask = terminal ? null : permittedMask(p.nextDifficulty);
+    this.agent.learn(p.stateIndex, p.action, reward.total, nextIndex, nextMask, { terminal, truncated: false });
+    Object.assign(this.log[this.log.length - 1], { reward: reward.total, rewardParts: reward, outcome, nextStateIndex: nextIndex });
+    this.pending = null;
+  }
+
+  /** Called after each completed set. Returns the decision for the next set, or null if it was the last set. */
+  afterSet(obs) {
+    this.completedSets += 1;
+    const final = this.completedSets >= this.sets;
+    if (this.pending) this._learnPending(obs, final ? OUTCOME.SESSION_COMPLETED : OUTCOME.CONTINUE);
+    if (final) return null;
+
+    const level = performanceLevel(obs.targetAccuracy);
+    const s = stateIndexB(this.difficulty, level);
+    const mask = permittedMask(this.difficulty);
+    const { action, explored } = this.agent.selectAction(s, mask, this.epsilon);
+    const proposed = ACTIONS[action];
+    // Safety gate (final say). The mask already holds only permitted actions, so no override — but check anyway.
+    const permitted = isValidAction(this.difficulty, proposed);
+    const executed = permitted ? proposed : KEEP;
+    const next = applyAction(this.difficulty, executed);
+    this.pending = { stateIndex: s, action: executed.index, nextDifficulty: next };
+    const decision = {
+      policy: "dyna-q (model B)", proposed, executed, overridden: !permitted, explored,
+      performance: PERFORMANCE_LEVELS[level], stateIndex: s, before: { ...this.difficulty }, next,
+      qValues: Array.from(this.agent.q[s]), reason: reasonText(executed, level, obs.targetAccuracy, explored),
+    };
+    this.log.push({ set: this.completedSets, stateIndex: s, performance: decision.performance, proposed: proposed.name, executed: executed.name, explored });
+    this.difficulty = next;
+    return decision;
+  }
+
+  /** The patient quit. obs = what was performed in the unfinished set (may be 0 repetitions). */
+  quit(obs) {
+    if (this.pending) this._learnPending(obs, OUTCOME.PATIENT_QUIT);
+  }
+}
+
+/** Observation of a set, in the format the reward expects (the backend's ObservedSetPerformance). */
+export function observationOf({ difficulty, done, hits, totalTimeMs, quality = null, quit = false }) {
+  const required = repsOf(difficulty);
+  return {
+    requiredRepetitions: required,
+    completedRepetitions: done,
+    completed: done === required,
+    earlyTermination: quit && done < required,
+    targetAccuracy: done > 0 ? hits / done : null,
+    movementQuality: done > 0 ? quality : null,
+    completionTimeS: totalTimeMs / 1000,
+  };
+}

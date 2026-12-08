@@ -1,10 +1,10 @@
 // =====================================================================
-// pose.js — זיהוי השלד בעזרת MediaPipe Pose (גרסת הדפדפן)
+// pose.js — skeleton detection with MediaPipe Pose (browser version)
 // ---------------------------------------------------------------------
-// MediaPipe מחזיר 33 נקודות גוף (landmarks). כל נקודה היא {x, y, visibility}
-// כאשר x,y מנורמלים בין 0 ל-1 (חלק יחסי מרוחב/גובה התמונה).
-// הקובץ הזה: (1) טוען את המודל, (2) מריץ אותו על פריים,
-// (3) מוציא רק את הנקודות שאנחנו צריכים — של היד המתאמנת — בפיקסלים.
+// MediaPipe returns 33 body landmarks. Each is {x, y, visibility},
+// with x, y normalised between 0 and 1 (fraction of the image width/height).
+// This file: (1) loads the model, (2) runs it on a frame,
+// (3) extracts only the points we need — of the exercising arm — in pixels.
 // =====================================================================
 
 import {
@@ -14,21 +14,21 @@ import {
 
 const WASM_URL =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
-// מודל "lite" — הקל והמהיר ביותר, מתאים לטלפון
+// "lite" model — the smallest and fastest, suitable for phones
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
-// מספרי הנקודות של MediaPipe שאנחנו צריכים.
-// זוג אחד לכל צד של הגוף.
+// MediaPipe landmark numbers we need.
+// One pair for each side of the body.
 const SIDE_A = { shoulder: 11, elbow: 13, wrist: 15, hip: 23 };
 const SIDE_B = { shoulder: 12, elbow: 14, wrist: 16, hip: 24 };
 
-/** מינימום "ביטחון" של MediaPipe שהנקודה באמת נראית בתמונה. */
+/** Minimum MediaPipe "confidence" that the point is actually visible in the image. */
 export const MIN_VISIBILITY = 0.5;
 
 /**
- * טוען את מודל MediaPipe. מנסה קודם להריץ על כרטיס המסך (GPU — מהיר),
- * ואם הטלפון לא תומך, עובר למעבד (CPU).
+ * Loads the MediaPipe model. Tries the graphics card first (GPU — fast),
+ * and falls back to the processor (CPU) if the phone doesn't support it.
  */
 export async function createPoseDetector() {
   const vision = await FilesetResolver.forVisionTasks(WASM_URL);
@@ -40,12 +40,12 @@ export async function createPoseDetector() {
   try {
     return await PoseLandmarker.createFromOptions(vision, options("GPU"));
   } catch (err) {
-    console.warn("GPU לא זמין, עובר ל-CPU", err);
+    console.warn("GPU unavailable, falling back to CPU", err);
     return await PoseLandmarker.createFromOptions(vision, options("CPU"));
   }
 }
 
-/** מריץ את המודל על הפריים הנוכחי ומחזיר 33 נקודות (או null אם אין אדם). */
+/** Runs the model on the current frame and returns 33 points (or null if no person). */
 export function detectPose(detector, video, timestampMs) {
   const result = detector.detectForVideo(video, timestampMs);
   return result.landmarks && result.landmarks.length > 0
@@ -54,16 +54,16 @@ export function detectPose(detector, video, timestampMs) {
 }
 
 /**
- * מחלץ את נקודות היד המתאמנת, בפיקסלים, במסך "מראה".
+ * Extracts the exercising arm's points, in pixels, on a "mirror" screen.
  *
- * למה מראה? מצלמה קדמית מצלמת אותך הפוך. כדי שהמשתמש יראה את עצמו כמו
- * במראה, הופכים את ציר x:  x_screen = (1 - x) * width.
+ * Why a mirror? The front camera captures you flipped. So that users see themselves as in
+ * a mirror, the x axis is flipped:  x_screen = (1 - x) * width.
  *
- * איך יודעים איזו יד? לא סומכים על התוויות "ימין/שמאל" של MediaPipe
- * (הן מתבלבלות לפעמים במצלמה קדמית). במקום זה: "יד ימין" = היד שהכתף
- * שלה נמצאת בצד ימין של המסך. במראה, זו באמת יד ימין של המשתמש.
+ * How do we know which arm? We don't rely on MediaPipe's "left/right" labels
+ * (they sometimes get confused with the front camera). Instead: "right arm" = the arm whose shoulder
+ * is on the right side of the screen. In a mirror, that really is the user's right arm.
  *
- * מחזיר: { shoulder, elbow, wrist, hip, otherShoulder, visible }
+ * Returns: { shoulder, elbow, wrist, hip, otherShoulder, visible }
  */
 export function extractArm(landmarks, side, width, height) {
   const toScreen = (i) => ({
@@ -74,7 +74,7 @@ export function extractArm(landmarks, side, width, height) {
 
   const aShoulderX = toScreen(SIDE_A.shoulder).x;
   const bShoulderX = toScreen(SIDE_B.shoulder).x;
-  // הצד שהכתף שלו יותר ימינה במסך
+  // The side whose shoulder is further right on screen
   const rightIdx = aShoulderX > bShoulderX ? SIDE_A : SIDE_B;
   const leftIdx = rightIdx === SIDE_A ? SIDE_B : SIDE_A;
   const idx = side === "right" ? rightIdx : leftIdx;

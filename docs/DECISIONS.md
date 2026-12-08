@@ -548,3 +548,49 @@ decision-log IDs.
 - **Limitations:** D1's equivalence between the area zone and the angular tolerance holds only at
   rho = 1 (`docs/EXERCISE_GEOMETRY.md` §5.4); Q-11, Q-17 to Q-21, A-10 and P-10 to P-15 stay open. All
   values remain [SIM], not clinical.
+
+### D-047: Model B (performance level in the state) and online Dyna-Q in the web app
+- **Status:** Proposed (project owner and Claude, 2026-12-08). Awaiting the partner's and the advisor's review.
+  Model B was already listed as "pending academic approval" (CLAUDE.md §3); this entry does not approve it.
+- **Context:** Model A's state holds only the difficulty levels. Its greedy policy is therefore open-loop:
+  in the frozen evaluation every simulated profile followed the same path (mean difficulty index
+  D = 0.389 for all six profiles), so the agent did not adapt to the patient.
+- **Decision (proposal):**
+  1. State = Model A state + p, the level of the last set's target accuracy: LOW < 0.6 <= MEDIUM < 0.9
+     <= HIGH (None counts as LOW). Index_B = index_A * 3 + p, 180 states. [SIM] thresholds, the same as
+     the rule baseline's (D-041); not clinical. Motivated by the exercise-correctness state variable of
+     Tsiakas et al. (2015) (`references/tsiakas_2015.pdf`). Code: `backend/core/performance.py`,
+     `backend/rl/model_b.py`, `backend/training/model_b_runner.py` (same timing, gate, reward and
+     terminal rules as `run_episode`; the Model A runner is unchanged).
+  2. Agent: Dyna-Q, n = 100 planning steps, LAST_OBSERVATION model, alpha 0.1, gamma 0.9; reward with
+     the challenge term (D-034 weights).
+  3. Pre-training: `scripts/pretrain_web_agent.py`, 5000 sessions per profile round-robin (30,000 in
+     total), seed 2026, writes `docs/js/model/dyna_q_prior.json`. The first run used 1000 per profile; it
+     was raised after Model B looked under-trained. Disclosed here because the setting was changed after
+     seeing a result.
+  4. Online learning: each patient arm has its own agent (Firestore `users/{uid}/agents/{side}`),
+     initialised from the prior and updated after every set; exploration epsilon = 0.05 constant [SIM].
+     Leaving a session early is PATIENT_QUIT (terminal, quit penalty). movement_quality is None until
+     compensation is measured; a missed repetition counts as the 8 s miss time in T.
+  5. JavaScript port (`docs/js/reward.js`, `docs/js/rl.js`, `docs/js/learner.js`) is tested against
+     golden values from the Python code (21 reward cases, performance levels, Model B indices, a Dyna-Q
+     learning/planning trace compared Q-value by Q-value).
+- **Evaluation (frozen greedy, 300 new simulated patients per profile, seed 77; completion / mean D):**
+
+  | Profile | Model B | Model A | Rule baseline | Fixed start |
+  |---|---|---|---|---|
+  | limited | 0.913 / 0.213 | 0.917 / 0.389 | 0.573 / 0.184 | 0.320 / 0.444 |
+  | intermediate | 1.000 / 0.494 | 1.000 / 0.389 | 0.987 / 0.418 | 1.000 / 0.444 |
+  | advanced | 1.000 / 0.527 | 1.000 / 0.389 | 1.000 / 0.672 | 1.000 / 0.444 |
+  | fatigue_sensitive | **0.623** / 0.422 | 0.993 / 0.389 | 0.243 / 0.403 | 0.460 / 0.444 |
+  | gradually_improving | 0.997 / 0.211 | 0.997 / 0.389 | 0.947 / 0.177 | 0.723 / 0.444 |
+  | variable | 1.000 / 0.394 | 1.000 / 0.389 | 0.997 / 0.439 | 1.000 / 0.444 |
+
+  Model B adapts difficulty to the profile (D from 0.21 to 0.53) where Model A does not, but it completes
+  far fewer sessions for the fatigue-sensitive profile (0.62 vs 0.99). This is a single training seed and
+  a simulated population; it is not evidence about real patients.
+- **Alternatives considered:** Model A only (completes more, but no per-patient adaptation); a fatigue
+  proxy from repetition times (no validated signal yet); more training or a struggle guard in the safety
+  gate (open, see below).
+- **Open:** whether to add a safety constraint for repeated LOW sets; whether epsilon 0.05 is acceptable
+  with real patients; several seeds for the evaluation. All values are [SIM], not clinical.

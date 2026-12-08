@@ -3277,5 +3277,1572 @@
     "1.0": "DECREASE_ZONE"
    }
   }
- ]
+ ],
+ "reward": [
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 1.0,
+    "movementQuality": null,
+    "completionTimeS": 10.0
+   },
+   "outcome": "CONTINUE",
+   "total": 3.666666666666667,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 1.0,
+    "movementQuality": null,
+    "completionTimeS": 10.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 4.666666666666667,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.8,
+    "movementQuality": null,
+    "completionTimeS": 25.0
+   },
+   "outcome": "CONTINUE",
+   "total": 3.675,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.8,
+    "movementQuality": null,
+    "completionTimeS": 25.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 4.675,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.4,
+    "movementQuality": 0.7,
+    "completionTimeS": 40.0
+   },
+   "outcome": "CONTINUE",
+   "total": 2.9333333333333336,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.4,
+    "movementQuality": 0.7,
+    "completionTimeS": 40.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 3.9333333333333336,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": null,
+    "completionTimeS": 60.0
+   },
+   "outcome": "CONTINUE",
+   "total": 1.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": null,
+    "completionTimeS": 60.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 2.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.6667,
+    "movementQuality": 0.9,
+    "completionTimeS": 13.5
+   },
+   "outcome": "CONTINUE",
+   "total": 4.5042,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.6667,
+    "movementQuality": 0.9,
+    "completionTimeS": 13.5
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 5.5042,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.857,
+    "movementQuality": null,
+    "completionTimeS": 70.0
+   },
+   "outcome": "CONTINUE",
+   "total": 3.107,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.857,
+    "movementQuality": null,
+    "completionTimeS": 70.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 4.107,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 0.5,
+    "completionTimeS": 120.0
+   },
+   "outcome": "CONTINUE",
+   "total": 3.283333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 0.5,
+    "completionTimeS": 120.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 4.283333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 2,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": 0.5,
+    "movementQuality": null,
+    "completionTimeS": 9.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "total": -2.495833333333333,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 0,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": null,
+    "movementQuality": null,
+    "completionTimeS": 0.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "total": -5.0,
+   "missing": [
+    "accuracy",
+    "movement_quality",
+    "time"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 3,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": 1.0,
+    "movementQuality": null,
+    "completionTimeS": 8.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "total": -1.9047619047619047,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.7,
+    "movementQuality": null,
+    "completionTimeS": 20.0
+   },
+   "outcome": "CONTINUE",
+   "total": 3.7,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.7,
+    "movementQuality": null,
+    "completionTimeS": 20.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 4.7,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.9,
+    "movementQuality": null,
+    "completionTimeS": 100.0
+   },
+   "outcome": "CONTINUE",
+   "total": 2.9,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.9,
+    "movementQuality": null,
+    "completionTimeS": 100.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "total": 3.9,
+   "missing": [
+    "movement_quality"
+   ]
+  }
+ ],
+ "performance": [
+  {
+   "accuracy": null,
+   "level": "LOW"
+  },
+  {
+   "accuracy": 0.0,
+   "level": "LOW"
+  },
+  {
+   "accuracy": 0.2,
+   "level": "LOW"
+  },
+  {
+   "accuracy": 0.59,
+   "level": "LOW"
+  },
+  {
+   "accuracy": 0.6,
+   "level": "MEDIUM"
+  },
+  {
+   "accuracy": 0.75,
+   "level": "MEDIUM"
+  },
+  {
+   "accuracy": 0.8999,
+   "level": "MEDIUM"
+  },
+  {
+   "accuracy": 0.9,
+   "level": "HIGH"
+  },
+  {
+   "accuracy": 1.0,
+   "level": "HIGH"
+  }
+ ],
+ "modelB": [
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 0,
+    "repetitions_level": 0
+   },
+   "performance": "LOW",
+   "index": 0
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "performance": "MEDIUM",
+   "index": 7
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "performance": "HIGH",
+   "index": 14
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 1,
+    "repetitions_level": 3
+   },
+   "performance": "LOW",
+   "index": 21
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "performance": "MEDIUM",
+   "index": 28
+  },
+  {
+   "levels": {
+    "target_angle_level": 0,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "performance": "HIGH",
+   "index": 35
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 0,
+    "repetitions_level": 2
+   },
+   "performance": "LOW",
+   "index": 42
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "performance": "MEDIUM",
+   "index": 49
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "performance": "HIGH",
+   "index": 56
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 2,
+    "repetitions_level": 1
+   },
+   "performance": "LOW",
+   "index": 63
+  },
+  {
+   "levels": {
+    "target_angle_level": 1,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "performance": "MEDIUM",
+   "index": 70
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "performance": "HIGH",
+   "index": 77
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 1,
+    "repetitions_level": 0
+   },
+   "performance": "LOW",
+   "index": 84
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "performance": "MEDIUM",
+   "index": 91
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "performance": "HIGH",
+   "index": 98
+  },
+  {
+   "levels": {
+    "target_angle_level": 2,
+    "target_zone_level": 2,
+    "repetitions_level": 3
+   },
+   "performance": "LOW",
+   "index": 105
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "performance": "MEDIUM",
+   "index": 112
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "performance": "HIGH",
+   "index": 119
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 1,
+    "repetitions_level": 2
+   },
+   "performance": "LOW",
+   "index": 126
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "performance": "MEDIUM",
+   "index": 133
+  },
+  {
+   "levels": {
+    "target_angle_level": 3,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "performance": "HIGH",
+   "index": 140
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 0,
+    "repetitions_level": 1
+   },
+   "performance": "LOW",
+   "index": 147
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 0,
+    "repetitions_level": 3
+   },
+   "performance": "MEDIUM",
+   "index": 154
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 1,
+    "repetitions_level": 1
+   },
+   "performance": "HIGH",
+   "index": 161
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 2,
+    "repetitions_level": 0
+   },
+   "performance": "LOW",
+   "index": 168
+  },
+  {
+   "levels": {
+    "target_angle_level": 4,
+    "target_zone_level": 2,
+    "repetitions_level": 2
+   },
+   "performance": "MEDIUM",
+   "index": 175
+  }
+ ],
+ "learning": {
+  "nStates": 6,
+  "nActions": 7,
+  "trace": [
+   {
+    "kind": "learn",
+    "s": 0,
+    "a": 1,
+    "r": 2.5,
+    "s2": 1,
+    "mask": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "terminal": false,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 1,
+    "a": 3,
+    "r": 1.0,
+    "s2": 2,
+    "mask": [
+     true,
+     true,
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    "terminal": false,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 2,
+    "a": 5,
+    "r": -4.0,
+    "s2": 2,
+    "mask": null,
+    "terminal": true,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 0,
+    "a": 1,
+    "r": 3.1,
+    "s2": 1,
+    "mask": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "terminal": false,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.544,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 1,
+    "a": 0,
+    "r": 0.5,
+    "s2": 4,
+    "mask": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "terminal": false,
+    "truncated": true,
+    "q": [
+     [
+      0.0,
+      0.544,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 4,
+    "a": 2,
+    "r": 4.2,
+    "s2": 5,
+    "mask": null,
+    "terminal": true,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.544,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 0,
+    "a": 4,
+    "r": 1.7,
+    "s2": 3,
+    "mask": [
+     true,
+     true,
+     false,
+     true,
+     false,
+     true,
+     false
+    ],
+    "terminal": false,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.544,
+      0.0,
+      0.0,
+      0.17,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "learn",
+    "s": 3,
+    "a": 3,
+    "r": 2.2,
+    "s2": 0,
+    "mask": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "terminal": false,
+    "truncated": false,
+    "q": [
+     [
+      0.0,
+      0.544,
+      0.0,
+      0.0,
+      0.17,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.26896000000000003,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "plan",
+    "s": 0,
+    "a": 1,
+    "q": [
+     [
+      0.0,
+      0.8086,
+      0.0,
+      0.0,
+      0.17,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.26896000000000003,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "plan",
+    "s": 1,
+    "a": 3,
+    "q": [
+     [
+      0.0,
+      0.8086,
+      0.0,
+      0.0,
+      0.17,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.19,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.4,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.26896000000000003,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "plan",
+    "s": 2,
+    "a": 5,
+    "q": [
+     [
+      0.0,
+      0.8086,
+      0.0,
+      0.0,
+      0.17,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.19,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.76,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.26896000000000003,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "plan",
+    "s": 0,
+    "a": 4,
+    "q": [
+     [
+      0.0,
+      0.8086,
+      0.0,
+      0.0,
+      0.3472064,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.19,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.76,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.26896000000000003,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "plan",
+    "s": 3,
+    "a": 3,
+    "q": [
+     [
+      0.0,
+      0.8086,
+      0.0,
+      0.0,
+      0.3472064,
+      0.0,
+      0.0
+     ],
+     [
+      0.05,
+      0.0,
+      0.0,
+      0.19,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.76,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.534838,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "kind": "plan",
+    "s": 1,
+    "a": 0,
+    "q": [
+     [
+      0.0,
+      0.8086,
+      0.0,
+      0.0,
+      0.3472064,
+      0.0,
+      0.0
+     ],
+     [
+      0.13280000000000003,
+      0.0,
+      0.0,
+      0.19,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.76,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.534838,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.42000000000000004,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   }
+  ],
+  "greedyPartMask": [
+   1,
+   3,
+   0,
+   3,
+   0,
+   0
+  ],
+  "partMask": [
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false
+  ]
+ }
 }

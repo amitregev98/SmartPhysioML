@@ -27,6 +27,12 @@ service cloud.firestore {
         allow create: if isMe(uid);
         allow update, delete: if false;
       }
+
+      // Each arm's Dyna-Q agent (left / right): a personal Q-table that keeps learning
+      match /agents/{side} {
+        allow read: if isMe(uid) || isPhysioOf(uid);
+        allow write: if isMe(uid) && side in ['left', 'right'];
+      }
     }
 
     match /codes/{code} {

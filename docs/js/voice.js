@@ -1,8 +1,8 @@
 // =====================================================================
-// voice.js — הנחיות קוליות בעזרת מנוע הדיבור המובנה של הדפדפן
+// voice.js — spoken instructions using the browser's built-in speech engine
 // ---------------------------------------------------------------------
-// המשתמש עומד רחוק מהטלפון, ולכן ההנחיות נאמרות בקול.
-// באייפון הדיבור עובד רק אחרי לחיצה ראשונה של המשתמש → unlock().
+// The user stands away from the phone, so instructions are spoken aloud.
+// On iPhone, speech works only after the user's first tap → unlock().
 // =====================================================================
 
 const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
@@ -12,7 +12,7 @@ const listeners = new Set();
 
 export const NUMBER_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
 
-/** נקרא מתוך לחיצה (כפתור Start) כדי לאפשר דיבור באייפון. */
+/** Called from a tap (the Start button) to enable speech on iPhone. */
 export function unlock() {
   if (!synth) return;
   const u = new SpeechSynthesisUtterance(" ");
@@ -20,12 +20,12 @@ export function unlock() {
   synth.speak(u);
 }
 
-/** אומר משפט בקול (ומעדכן את הכיתוב שמוצג על המסך). */
+/** Speaks a sentence aloud (and updates the caption shown on screen). */
 export function say(text) {
   lastText = text;
   listeners.forEach((fn) => fn(text));
   if (!synth || muted) return;
-  synth.cancel(); // משפט חדש מחליף את הקודם
+  synth.cancel(); // a new sentence replaces the previous one
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "en-US";
   u.rate = 0.95;
