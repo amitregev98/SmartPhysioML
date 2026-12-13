@@ -15,6 +15,8 @@ import {
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
+import { FrameStats, captureFrom } from "../js/metrics.js";
+import { sessionsCsv, measurementsCsv, fileSlug, SESSION_COLUMNS } from "../js/export.js";
 import { settle } from "../js/settle.js";
 import { sessionRows, decisionSummary, decisionsHtml } from "../js/decisions.js";
 import { runDemo, DEMO_PROFILES, difficultyIndex } from "../js/demo.js";
@@ -575,6 +577,55 @@ test("service worker keeps a copy of every app file", () => {
   const files = [...readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => `./js/${f}`),
     ...readdirSync(new URL("model/", dir)).map((f) => `./js/model/${f}`)];
   for (const f of files) assert.ok(sw.includes(`"${f}"`), `${f} is missing from sw.js APP_FILES`);
+});
+
+// --- Trial measurements and export ---
+test("frame stats: mean, 95th percentile and detection rate", () => {
+  const f = new FrameStats();
+  for (let i = 1; i <= 100; i++) f.add(i, i % 10 !== 0); // 1..100 ms, every tenth frame without the arm
+  const s = f.summary();
+  assert.equal(s.frames, 100);
+  assert.equal(s.detectionRate, 0.9);
+  assert.equal(s.meanMs, 50.5);
+  assert.equal(s.p95Ms, 95);
+  assert.equal(new FrameStats().summary().meanMs, null);
+});
+
+test("accuracy capture: median angle of the last second of detected frames", () => {
+  const samples = [
+    { t: -1, angle: 10, visible: true, tookMs: 20 },     // older than 3 s → in neither window
+    { t: 2100, angle: 88, visible: true, tookMs: 30 },
+    { t: 2400, angle: null, visible: false, tookMs: 30 },
+    { t: 2700, angle: 90, visible: true, tookMs: 30 },
+    { t: 2900, angle: 200, visible: true, tookMs: 30 },  // an outlier: the median ignores it
+  ];
+  const c = captureFrom(samples, 3000);
+  assert.equal(c.appAngle, 90);
+  assert.equal(c.frames, 4);            // frames in the last 3 s
+  assert.equal(c.detectionRate, 0.75);
+  assert.equal(c.meanMs, 30);
+  assert.equal(captureFrom([], 0).appAngle, null);
+});
+
+test("sessions CSV: one row per set, quoted text, decisions and performance", () => {
+  const csv = sessionsCsv([{
+    date: "2026-12-12T10:00:00Z", side: "right", completed: true, perf: { frames: 900, detectionRate: 0.97, meanMs: 31.2, p95Ms: 48 },
+    setResults: [{ difficulty: D0, reps: 5, hits: 4, avgTimeMs: 2500, maxAngle: 92.34, quality: 0.8 }, { difficulty: D0, reps: 5, hits: 5 }],
+    decisions: [{ executed: "KEEP", reason: 'You reached 80%, "medium"', guardActive: false, highGuardActive: false, explored: false }],
+  }], "P1");
+  const lines = csv.trim().split("\r\n");
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0].split(",").length, SESSION_COLUMNS.length);
+  assert.ok(lines[1].startsWith("P1,2026-12-12T10:00:00Z,right,yes,1,90,10,5,4,0.8,2.5,92.3,0.8,KEEP,"));
+  assert.ok(lines[1].includes('"You reached 80%, ""medium"""'));
+  assert.ok(lines[1].endsWith(",900,0.97,31.2,48"));
+  assert.ok(lines[2].includes(",2,90,10,5,5,1,"));
+});
+
+test("measurements CSV: the error is app minus goniometer", () => {
+  const csv = measurementsCsv([{ participant: "P2", time: "t", arm: "left", lighting: "Dim", position: "120°", appAngle: 116.4, goniometer: 120, frames: 80, detectionRate: 1, meanMs: 25 }]);
+  assert.ok(csv.split("\r\n")[1].startsWith("P2,t,left,Dim,120°,116.4,120,-3.6,80,1,25"));
+  assert.equal(fileSlug("Dana Levi"), "Dana-Levi");
 });
 
 test("physiotherapist code: normalisation", () => {

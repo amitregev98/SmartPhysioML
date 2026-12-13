@@ -32,6 +32,8 @@ import { QualityTracker, setQuality } from "./quality.js";
 import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "./positioning.js";
 import { runDemo, DEMO_PROFILES } from "./demo.js";
 import { decisionsHtml } from "./decisions.js";
+import { FrameStats, captureFrom } from "./metrics.js";
+import { sessionsCsv, measurementsCsv, fileSlug } from "./export.js";
 
 const SETS = SETS_PER_SESSION; // from Model A (Python)
 const REST_SEC = 30;
@@ -285,6 +287,7 @@ async function beginSession() {
   const learner = await prepareLearner(state.side);
   busy(false);
 
+  state.frameStats = new FrameStats(); // response time and detection rate (spec 4.9, metrics I and III)
   state.session = {
     learner,
     side: state.side,
@@ -349,6 +352,7 @@ function explainError(err) {
 // "End" asks for confirmation first, so an accidental tap doesn't end the session.
 // The exercise is paused while the question is open (no misses are counted).
 $("btn-exit").addEventListener("click", () => {
+  if (state.mode === "measure") { stopAll(); show("settings"); return; }
   if (!state.session) { stopAll(); show("home"); return; }
   pauseSession("End session?", "");
   say("Paused.");
@@ -418,6 +422,13 @@ function stopAll() {
 
 function setCameraUI(mode) {
   const calib = mode === "calibrating" || mode === "countdown";
+  $("measure-panel").hidden = mode !== "measure";
+  if (mode === "measure") {
+    ["calib-sheet", "ex-panel", "countdown", "set-bars", "cam-level"].forEach((id) => { $(id).hidden = true; });
+    $("cam-eyebrow").textContent = "Trial";
+    $("cam-title").textContent = "Accuracy test";
+    return;
+  }
   $("calib-sheet").hidden = !calib;
   $("ex-panel").hidden = mode !== "exercise";
   $("countdown").hidden = mode !== "countdown";
@@ -484,10 +495,12 @@ function loop() {
 
   drawMirroredVideo(ctx, video, W, H);
   if (state.paused) return; // "End session?" is open
+  const raw = landmarks ? extractArm(landmarks, state.side, W, H) : null;
+  if (state.frameStats && state.mode !== "measure") state.frameStats.add(took, !!(raw && raw.visible));
+  if (state.mode === "measure") { runMeasure(raw, now, took, unit); return; }
   if (!landmarks) { $("cam-warning").textContent = "Step into view of the camera"; return; }
 
   // 2. The exercising arm after smoothing
-  const raw = extractArm(landmarks, state.side, W, H);
   const arm = { visible: raw.visible };
   for (const key of Object.keys(state.smooth)) arm[key] = state.smooth[key].update(raw[key]);
 
@@ -759,6 +772,7 @@ async function finishSession({ quit = false } = {}) {
     level: levelOf(ses.sets[ses.sets.length - 1].difficulty),
     setResults: ses.sets.map((s) => ({ ...s })),
     completed: finishedAll,
+    perf: state.frameStats ? state.frameStats.summary() : null,
     decisions: ses.decisions.map((d) => ({
       policy: d.policy, proposed: d.proposed.name, executed: d.executed.name,
       overridden: d.overridden, reason: d.reason, next: d.next,
@@ -1149,3 +1163,129 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 window.addEventListener("offline", () => toast("You're offline. Sessions are saved on this phone and upload later."));
 window.addEventListener("online", () => toast("Back online."));
+
+// =====================================================================
+// ACCURACY TEST — trial measurements for spec 4.9 (metrics I–III), see docs/TRIAL_PROTOCOL.md
+// The participant holds the arm still; the examiner measures with a goniometer and enters the
+// reading; the app stores its own angle (median of the last second), the detection rate and the
+// processing time. Captures stay on this device until exported.
+// =====================================================================
+const MEASURE_KEY = "smartphysio.measurements";
+const MEASURE_KEEP_MS = 5000;
+
+function loadMeasurements() {
+  try { return JSON.parse(localStorage.getItem(MEASURE_KEY) || "[]"); } catch { return []; }
+}
+function saveMeasurements(rows) {
+  try { localStorage.setItem(MEASURE_KEY, JSON.stringify(rows)); return true; } catch { return false; }
+}
+function measureStatus(text) {
+  const n = loadMeasurements().length;
+  $("m-status").textContent = text || (n ? `${n} capture${n === 1 ? "" : "s"} saved on this device` : "No captures yet");
+}
+
+async function startMeasure() {
+  unlock();
+  keepScreenOn();
+  busy(true, "Loading camera and pose model…");
+  try {
+    if (!state.detector) state.detector = await createPoseDetector();
+    await startCamera();
+  } catch (err) {
+    allowScreenOff();
+    busy(false);
+    toast(explainError(err));
+    console.error(err);
+    return;
+  }
+  busy(false);
+  state.session = null;
+  state.side = $("m-arm").value;
+  state.measureSamples = [];
+  Object.values(state.smooth).forEach((sm) => sm.reset());
+  state.mode = "measure";
+  show("camera");
+  setCameraUI("measure");
+  measureStatus();
+  requestAnimationFrame(loop);
+}
+
+function runMeasure(raw, now, took, unit) {
+  let angle = null, visible = false;
+  if (raw) {
+    const arm = { visible: raw.visible };
+    for (const key of Object.keys(state.smooth)) arm[key] = state.smooth[key].update(raw[key]);
+    visible = arm.visible;
+    if (visible) { angle = shoulderElevation(arm.shoulder, arm.hip, arm.wrist); drawArm(ctx, arm, unit); }
+  }
+  state.measureSamples.push({ t: now, angle, visible, tookMs: took });
+  while (state.measureSamples.length && now - state.measureSamples[0].t > MEASURE_KEEP_MS) state.measureSamples.shift();
+  const c = captureFrom(state.measureSamples, now);
+  $("m-angle").textContent = c.appAngle === null ? "–" : String(Math.round(c.appAngle));
+  const pct = c.detectionRate === null ? null : Math.round(c.detectionRate * 100);
+  $("m-detect").textContent = pct === null ? "Detection –" : `Detection ${pct}% · ${Math.round(c.meanMs)} ms`;
+  $("m-detect").classList.toggle("low", pct !== null && pct < 90);
+  $("cam-warning").textContent = visible ? "" : "Arm not detected: step into view";
+}
+
+$("btn-measure").addEventListener("click", startMeasure);
+$("m-arm").addEventListener("change", () => {
+  state.side = $("m-arm").value;
+  Object.values(state.smooth).forEach((sm) => sm.reset());
+  state.measureSamples = [];
+});
+$("btn-m-capture").addEventListener("click", () => {
+  const gonio = Number($("m-gonio").value);
+  if ($("m-gonio").value === "" || !Number.isFinite(gonio) || gonio < 0 || gonio > 180) {
+    measureStatus("Enter the goniometer reading (0–180°) first.");
+    return;
+  }
+  const c = captureFrom(state.measureSamples, Math.max(performance.now(), state.lastTimestamp));
+  if (c.appAngle === null) { measureStatus("The arm was not detected in the last second. Try again."); return; }
+  const rows = loadMeasurements();
+  rows.push({
+    participant: $("m-participant").value.trim() || "P?", time: new Date().toISOString(), arm: state.side,
+    lighting: $("m-lighting").value, position: $("m-position").value, appAngle: c.appAngle, goniometer: gonio,
+    frames: c.frames, detectionRate: c.detectionRate, meanMs: c.meanMs,
+  });
+  if (!saveMeasurements(rows)) { measureStatus("Couldn't save on this device (storage is blocked)."); return; }
+  $("m-gonio").value = "";
+  say("Captured.");
+  measureStatus(`Captured: app ${c.appAngle}°, goniometer ${gonio}° (error ${Math.round((c.appAngle - gonio) * 10) / 10}°)`);
+});
+let clearArmedUntil = 0;
+$("btn-m-clear").addEventListener("click", () => {
+  if (Date.now() > clearArmedUntil) { clearArmedUntil = Date.now() + 3000; measureStatus("Tap Clear again to delete all captures on this device."); return; }
+  saveMeasurements([]);
+  measureStatus();
+});
+$("btn-m-export").addEventListener("click", () => {
+  const rows = loadMeasurements();
+  if (!rows.length) { measureStatus("Nothing to export yet."); return; }
+  downloadCsv(`smartphysio-accuracy-${new Date().toISOString().slice(0, 10)}.csv`, measurementsCsv(rows));
+});
+
+// =====================================================================
+// CSV EXPORT — sessions (patient: own data; physiotherapist: a connected patient)
+// =====================================================================
+function downloadCsv(name, text) {
+  const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" }); // BOM: Excel reads UTF-8
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+$("btn-export-mine").addEventListener("click", () => {
+  const all = [...state.sessions.right, ...state.sessions.left];
+  if (!all.length) { toast("No sessions to export yet."); return; }
+  downloadCsv(`smartphysio-${fileSlug(state.user && state.user.name)}-sessions.csv`, sessionsCsv(all, state.user ? state.user.name : ""));
+});
+$("btn-export-patient").addEventListener("click", () => {
+  const p = state.pd;
+  if (!p || !p.sessions.length) { toast("No sessions to export yet."); return; }
+  downloadCsv(`smartphysio-${fileSlug(p.name)}-sessions.csv`, sessionsCsv(p.sessions, p.name));
+});
