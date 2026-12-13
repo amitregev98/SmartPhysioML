@@ -112,7 +112,8 @@ export const MODEL_A = Object.freeze({
     "nStatesModelB": 180
   },
   "safety": {
-    "noHarderBelowAccuracy": 0.6
+    "noHarderBelowAccuracy": 0.6,
+    "noEasierFromAccuracy": 0.9
   },
   "learning": {
     "learningRate": 0.1,

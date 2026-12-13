@@ -198,6 +198,16 @@ class QLearningAgent:
         """A copy of the number of real updates per (state, action)."""
         return self._update_counts.copy()
 
+    def load_q_table(self, values: np.ndarray) -> None:
+        """Replace the Q-table with a copy of `values` (D-053: e.g. the mean of several trained
+        tables). The shape must match and every value must be finite. Update counts are kept."""
+        table = np.asarray(values, dtype=np.float64)
+        if table.shape != self._q.shape:
+            raise ValueError(f"Q-table must have shape {self._q.shape}, got {table.shape}")
+        if not np.isfinite(table).all():
+            raise ValueError("Q-table values must be finite")
+        self._q[...] = table
+
     @property
     def epsilon(self) -> float:
         """Current exploration rate, epsilon_k with k = decay_count."""

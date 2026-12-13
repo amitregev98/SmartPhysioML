@@ -117,6 +117,33 @@ class NoHarderAfterLowAccuracyConstraint:
         return frozenset(action for action in Action if difficulty_direction(action) <= 0)
 
 
+class NoEasierAfterHighAccuracyConstraint:
+    """SIMULATION-ONLY example (D-055, Proposed): after a set whose target accuracy is at or above
+    `threshold`, no action may make the exercise easier (spec 4.4.4: when performance shows the
+    difficulty is too low, move to a more challenging state or keep it).
+
+    KEEP and every harder action stay permitted. When the context carries no accuracy, the
+    constraint permits every action. The threshold is a [SIM] value, not a clinical limit.
+    """
+
+    def __init__(self, threshold: float, name: str = "no_easier_after_high_accuracy") -> None:
+        if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
+            raise TypeError(f"threshold must be a real number, got {threshold!r}")
+        if not math.isfinite(threshold) or not 0.0 < threshold <= 1.0:
+            raise ValueError(f"threshold must be in (0, 1], got {threshold!r}")
+        self.threshold = float(threshold)
+        self.name = name
+
+    def permitted_actions(
+        self, state: DifficultyState, config: DifficultyConfig, context: SafetyContext
+    ) -> frozenset[Action]:
+        """All actions, minus the easier ones when the last set's accuracy was high."""
+        accuracy = context.last_target_accuracy
+        if accuracy is None or accuracy < self.threshold:
+            return frozenset(Action)
+        return frozenset(action for action in Action if difficulty_direction(action) >= 0)
+
+
 def _distance_to_range(level: int, low: int, high: int) -> int:
     """How many levels `level` is away from the range [low, high] (0 if inside)."""
     return max(low - level, 0, level - high)

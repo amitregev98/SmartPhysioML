@@ -29,6 +29,8 @@ import { say, unlock, onSay, NUMBER_WORDS, isMuted, setMuted } from "./voice.js"
 import { renderProgressInto, shareText, lastTrainedText, dayKey } from "./progress.js";
 import { keepScreenOn, allowScreenOff } from "./wakelock.js";
 import { QualityTracker, setQuality } from "./quality.js";
+import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "./positioning.js";
+import { runDemo, DEMO_PROFILES } from "./demo.js";
 
 const SETS = SETS_PER_SESSION; // from Model A (Python)
 const REST_SEC = 30;
@@ -111,13 +113,14 @@ try { if (localStorage.getItem("smartphysio.voice") === "off") setMuted(true); }
 // =====================================================================
 // Screen navigation
 // =====================================================================
-const SCREENS = ["login", "signup", "setup", "home", "camera", "rest", "summary", "progress", "settings", "patients", "patient"];
+const SCREENS = ["login", "signup", "setup", "home", "camera", "rest", "summary", "progress", "settings", "patients", "patient", "demo"];
 function show(name) {
   for (const s of SCREENS) $("screen-" + s).hidden = s !== name;
   if (name === "home") renderHome();
   if (name === "progress") renderProgressScreen();
   if (name === "settings") renderSettings();
   if (name === "patients") loadPatients();
+  if (name === "demo") renderDemoProfiles();
 }
 document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
@@ -397,12 +400,15 @@ function setCameraUI(mode) {
 function startCalibration() {
   state.calibration = new Calibration();
   state.quality = new QualityTracker(); // baseline posture is measured during calibration
+  state.placement = new PlacementTracker(); // the whole clock must fit on screen before measuring
+  state.placementSpokenAt = -Infinity;
+  state.calibRadius = null;
   state.radius = null;
   Object.values(state.smooth).forEach((s) => s.reset());
   state.mode = "calibrating";
   ["chk-view", "chk-arm", "chk-len"].forEach((id) => $(id).classList.remove("ok"));
   setCameraUI("calibrating");
-  say("Stand still with your arm down.");
+  say("Stand so you can see the whole clock around you.");
 }
 
 function startSet(now) {
@@ -458,17 +464,47 @@ function loop() {
   // 3. Angle
   const elevation = shoulderElevation(arm.shoulder, arm.hip, arm.wrist);
 
-  if (state.mode === "calibrating") runCalibration(arm, elevation, now, unit);
+  if (state.mode === "calibrating") runCalibration(arm, elevation, now, unit, W, H);
   else if (state.mode === "countdown") runCountdown(arm, now, unit);
   else runExercise(arm, elevation, now, unit, W, H);
 }
 
-function runCalibration(arm, elevation, now, unit) {
-  const res = state.calibration.update(arm, elevation, now);
+const PLACEMENT_REPEAT_MS = 4000; // repeat a positioning instruction while it still applies
+
+/**
+ * Positioning (before measuring): the clock is drawn around the patient, and calibration only
+ * measures while the whole clock fits on screen. Otherwise it restarts and the patient hears
+ * where to move (positioning.js).
+ */
+function placementStep(arm, now, unit, W, H) {
+  if (!arm.visible) return state.placement.update("not_visible", now);
+  const armLength = dist(arm.shoulder, arm.elbow) + dist(arm.elbow, arm.wrist);
+  state.calibRadius = state.calibRadius === null ? armLength : state.calibRadius + 0.2 * (armLength - state.calibRadius);
+  const vis = visibleArea(W, H);
+  const placement = placementInstruction(arm.shoulder, state.calibRadius, unit * 7.5, vis, overlayTop($("calib-sheet"), W, H));
+  drawClock(ctx, arm.shoulder, state.calibRadius, state.side, null, unit);
+  return state.placement.update(placement, now);
+}
+
+function runCalibration(arm, elevation, now, unit, W, H) {
+  const place = placementStep(arm, now, unit, W, H);
+  const fits = place.ready;
+  if (!fits) {
+    state.calibration.reset(); // measure only while the patient stands where the whole clock is visible
+    const text = place.placement === "not_visible" ? "Step back so your whole upper body is visible."
+      : place.placement === PLACEMENT.OK ? PLACEMENT_TEXT[PLACEMENT.OK] : PLACEMENT_TEXT[place.placement];
+    if (place.changed || now - state.placementSpokenAt > PLACEMENT_REPEAT_MS) {
+      if (place.placement !== PLACEMENT.OK || place.changed) say(text);
+      state.placementSpokenAt = now;
+    }
+    $("calib-title").textContent = place.placement === PLACEMENT.OK ? "Stay right there" : "Find your spot";
+    $("calib-sub").textContent = text;
+  }
+  const res = fits ? state.calibration.update(arm, elevation, now) : { done: false, progress: 0 };
   if (res.progress > 0) state.quality.addBaseline(arm);
   drawArm(ctx, arm, unit);
   $("cam-warning").textContent = arm.visible ? "" : "Step back so your whole upper body is visible";
-  $("chk-view").classList.toggle("ok", arm.visible);
+  $("chk-view").classList.toggle("ok", fits);
   $("chk-arm").classList.toggle("ok", arm.visible && elevation <= 30);
   $("calib-ring").style.strokeDashoffset = (169.6 * (1 - res.progress)).toFixed(1);
   $("calib-pct").textContent = Math.round(res.progress * 100) + "%";
@@ -482,11 +518,19 @@ function runCalibration(arm, elevation, now, unit) {
     state.countdownStart = now;
     setCameraUI("countdown");
     say("Get ready. Three, two, one.");
-  } else {
+  } else if (fits) {
     $("calib-title").textContent = "Hold still";
     // while measuring, show a fixed explanation; if something is wrong, show the calibration message
     $("calib-sub").textContent = res.progress > 0 ? "Stand in view with your arm relaxed at your side." : res.message;
   }
+}
+
+/** y (in camera-image pixels) of the top of an overlay at the bottom of the screen. */
+function overlayTop(el, W, H) {
+  const c = $("canvas"), cr = c.getBoundingClientRect(), er = el.getBoundingClientRect();
+  if (!er.height) return Infinity;
+  const scale = Math.max(cr.width / W, cr.height / H);
+  return (er.top - cr.top) / scale + visibleArea(W, H).y;
 }
 
 function runCountdown(arm, now, unit) {
@@ -938,3 +982,121 @@ function renderPatientDetail() {
       <div><div class="k">Reps per set</div><div class="v">${repsOf(d)}</div></div></div>`;
   renderProgressInto($("pd-body"), p.sessions.filter((s) => s.side === state.pdArm));
 }
+
+// =====================================================================
+// DEMO MODE — a simulated patient trains three sessions; the real agent adapts (demo.js)
+// =====================================================================
+const DEMO_STEP_MS = 550; // pace of the animation, one set per step
+let demoProfile = "average";
+let demoTimer = null;
+
+function renderDemoProfiles() {
+  const seg = $("demo-profiles");
+  seg.innerHTML = "";
+  for (const [key, profile] of Object.entries(DEMO_PROFILES)) {
+    const b = document.createElement("button");
+    b.textContent = profile.label;
+    b.classList.toggle("on", key === demoProfile);
+    b.addEventListener("click", () => { demoProfile = key; renderDemoProfiles(); });
+    seg.appendChild(b);
+  }
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+/** Difficulty line and hit-rate bars for the sets shown so far (total = all sets of the demo). */
+function drawDemoChart(shown, total, setsPerSession) {
+  const svg = $("demo-chart");
+  svg.innerHTML = "";
+  const left = 26, top = 14, width = 296, height = 112, bottom = top + height;
+  const step = width / total, y = (v) => bottom - v * height;
+  for (const v of [0, 0.5, 1]) {
+    svg.appendChild(svgEl("line", { class: "grid", x1: left, x2: left + width, y1: y(v), y2: y(v) }));
+    svg.appendChild(svgEl("text", { x: 2, y: y(v) + 3 }, String(v)));
+  }
+  for (let k = 0; k * setsPerSession < total; k++) {
+    const x = left + k * setsPerSession * step;
+    if (k > 0) svg.appendChild(svgEl("line", { class: "sep", x1: x, x2: x, y1: top - 6, y2: bottom }));
+    svg.appendChild(svgEl("text", { x: x + 4, y: top - 4 }, `Session ${k + 1}`));
+  }
+  shown.forEach((e, i) => {
+    const h = e.accuracy * height;
+    svg.appendChild(svgEl("rect", { class: "dbar", x: left + i * step + step * 0.18, y: bottom - h, width: step * 0.64, height: h, rx: 2 }));
+  });
+  const pts = shown.map((e, i) => `${(left + (i + 0.5) * step).toFixed(1)},${y(e.d).toFixed(1)}`);
+  if (pts.length > 1) svg.appendChild(svgEl("polyline", { class: "dline", points: pts.join(" ") }));
+  shown.forEach((e, i) => svg.appendChild(svgEl("circle", { class: "ddot", cx: left + (i + 0.5) * step, cy: y(e.d), r: 3 })));
+}
+
+function demoCard(e) {
+  const card = document.createElement("div");
+  card.className = "demo-set";
+  const head = document.createElement("div");
+  head.className = "row";
+  const title = document.createElement("span");
+  title.className = "strong";
+  title.textContent = `Set ${e.set}`;
+  const chip = document.createElement("span");
+  chip.className = "chip navy";
+  chip.textContent = e.label;
+  head.append(title, chip);
+  const result = document.createElement("div");
+  result.className = "row small";
+  result.textContent = `${e.hits} of ${e.reps} targets reached · ${Math.round(e.accuracy * 100)}%`;
+  const dir = document.createElement("div");
+  const why = document.createElement("div");
+  why.className = "why";
+  if (e.decision) {
+    const d = e.decision.executed.difficultyDirection;
+    dir.className = "demo-dir " + (d > 0 ? "up" : d < 0 ? "down" : "same");
+    dir.textContent = d > 0 ? "▲ Next set: harder" : d < 0 ? "▼ Next set: easier" : "● Next set: same level";
+    why.textContent = e.decision.reason;
+  } else {
+    dir.className = "demo-dir same";
+    dir.textContent = "Session complete — the next session starts at this level";
+    why.textContent = "The agent learns from the whole session before the next one.";
+  }
+  card.append(head, result, dir, why);
+  return card;
+}
+
+$("btn-demo-run").addEventListener("click", async () => {
+  clearTimeout(demoTimer);
+  const btn = $("btn-demo-run");
+  btn.disabled = true;
+  try {
+    if (!state.prior) state.prior = await loadPrior();
+  } catch (err) {
+    console.error(err);
+    $("demo-list").textContent = "Could not load the adaptive agent. Check the connection and try again.";
+    btn.disabled = false;
+    return;
+  }
+  const events = runDemo(state.prior, demoProfile, { sessions: 3, seed: Math.floor(Math.random() * 1e9) });
+  const list = $("demo-list");
+  list.innerHTML = "";
+  $("demo-chart-card").hidden = false;
+  let i = 0;
+  const step = () => {
+    if ($("screen-demo").hidden) { btn.disabled = false; return; } // the user left the screen
+    const e = events[i];
+    if (e.set === 1) {
+      const h = document.createElement("div");
+      h.className = "demo-session";
+      h.textContent = `Session ${e.session}`;
+      list.appendChild(h);
+    }
+    list.appendChild(demoCard(e));
+    drawDemoChart(events.slice(0, i + 1), events.length, SETS);
+    i += 1;
+    if (i < events.length) demoTimer = setTimeout(step, DEMO_STEP_MS);
+    else btn.disabled = false;
+  };
+  step();
+});

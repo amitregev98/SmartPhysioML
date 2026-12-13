@@ -40,15 +40,23 @@ export function performanceLevel(accuracy) {
 export const stateIndexB = (difficulty, level) => stateIndex(difficulty) * PERFORMANCE_LEVELS.length + level;
 
 /**
- * The app's safety gate (like SafetyGate in Python with NoHarderAfterLowAccuracyConstraint, D-048):
+ * The app's safety gate (like SafetyGate in Python with NoHarderAfterLowAccuracyConstraint, D-048,
+ * and NoEasierAfterHighAccuracyConstraint, D-055):
  *   permitted = valid within the level range,
- *               minus every harder action if the last set's accuracy was below the guard threshold.
+ *               minus every harder action if the last set's accuracy was below the low threshold,
+ *               minus every easier action if it was at or above the high threshold.
  * KEEP is always permitted. The gate is independent of the agent and always has the final say.
  */
 export const LOW_ACCURACY_GUARD = MODEL_A.safety.noHarderBelowAccuracy;
-export const guardActive = (accuracy) => accuracy !== null && accuracy !== undefined && accuracy < LOW_ACCURACY_GUARD;
+export const HIGH_ACCURACY_GUARD = MODEL_A.safety.noEasierFromAccuracy;
+const known = (accuracy) => accuracy !== null && accuracy !== undefined;
+export const guardActive = (accuracy) => known(accuracy) && accuracy < LOW_ACCURACY_GUARD;
+export const highGuardActive = (accuracy) => known(accuracy) && accuracy >= HIGH_ACCURACY_GUARD;
 export const permittedMask = (difficulty, accuracy = null) =>
-  ACTIONS.map((a) => isValidAction(difficulty, a) && !(guardActive(accuracy) && a.difficultyDirection > 0));
+  ACTIONS.map((a) =>
+    isValidAction(difficulty, a)
+    && !(guardActive(accuracy) && a.difficultyDirection > 0)
+    && !(highGuardActive(accuracy) && a.difficultyDirection < 0));
 
 export const AGENT_SETTINGS = Object.freeze({
   nStates: N_STATES_B,
@@ -81,6 +89,8 @@ function reasonText(executed, level, accuracy, explored, guarded) {
   const perf = PERFORMANCE_LEVELS[level].toLowerCase();
   if (guarded && executed.difficultyDirection === 0)
     return `You reached ${pct}% of targets. For safety, the exercise never gets harder after a difficult set, so it stays the same.`;
+  if (highGuardActive(accuracy) && executed.difficultyDirection === 0)
+    return `You reached ${pct}% of targets (${perf}). The agent keeps this level for now; after a set this good the exercise never gets easier.`;
   if (explored) return `You reached ${pct}% of targets. The agent is trying a different setting to learn what suits you best.`;
   if (executed.difficultyDirection > 0) return `You reached ${pct}% of targets (${perf}), so the agent made the ${NAMES[executed.dimension]} a little harder.`;
   if (executed.difficultyDirection < 0) return `You reached ${pct}% of targets (${perf}), so the agent made the ${NAMES[executed.dimension]} a little easier.`;

@@ -175,7 +175,7 @@
         </div>
       </div>
       <ul class="checks">
-        <li id="chk-view"><span class="dot"></span>Upper body in view</li>
+        <li id="chk-view"><span class="dot"></span>Whole clock in view</li>
         <li id="chk-arm"><span class="dot"></span>Arm relaxed at your side</li>
         <li id="chk-len"><span class="dot"></span>Arm length measured</li>
       </ul>
@@ -322,6 +322,11 @@
         <p class="muted small">Patients enter this code in the app to share their progress with you.</p>
       </div>
 
+      <button class="card demo-entry" data-go="demo">
+        <div><div class="card-title">Demo mode</div><div class="muted small">See how the agent adapts, with a simulated patient</div></div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
       <div class="card switches">
         <div class="sw-row first"><div><div>Voice guidance</div><div class="muted tiny">Spoken instructions during exercise</div></div><button class="switch on" role="switch" id="sw-voice" aria-checked="true" aria-label="Voice guidance"><span></span></button></div>
       </div>
@@ -333,6 +338,26 @@
   </section>
 
   <!-- =============== PHYSIO: PATIENTS =============== -->
+  <!-- DEMO MODE: a simulated patient, the real agent (demo.js). Nothing is saved. -->
+  <section id="screen-demo" class="screen light" hidden>
+    <div class="scroll">
+      <div class="head-row">
+        <button class="icon-btn soft" data-tab="settings" aria-label="Back to settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div><h1 class="h1 smaller">Demo mode</h1><div class="muted small">Simulated patient · nothing is saved</div></div>
+      </div>
+      <p class="muted small">Pick a patient type. The app's adaptive agent (Dyna-Q) chooses the difficulty after every set, explains why, and keeps learning across three sessions.</p>
+      <div class="segmented four" id="demo-profiles" role="group" aria-label="Patient type"></div>
+      <button class="btn primary" id="btn-demo-run">Run demo</button>
+      <div class="card" id="demo-chart-card" hidden>
+        <h2 class="card-title">Difficulty set by set</h2>
+        <svg id="demo-chart" class="demo-chart" viewBox="0 0 330 150" role="img" aria-label="Difficulty and hit rate per set"></svg>
+        <div class="demo-legend muted tiny"><span><i class="lg-line"></i>Difficulty (0 easiest – 1 hardest)</span><span><i class="lg-bar"></i>Targets reached</span></div>
+      </div>
+      <div class="demo-list" id="demo-list"></div>
+      <p class="fineprint">The demo patient is illustrative, not a clinical model.</p>
+    </div>
+  </section>
+
   <section id="screen-patients" class="screen light" hidden>
     <div class="scroll">
       <header class="greet">
