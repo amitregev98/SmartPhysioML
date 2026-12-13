@@ -13,6 +13,7 @@ already reacts to how the patient did. The mask depends on the difficulty only.
 `run_episode` and the Model A experiments are unchanged.
 """
 
+from backend.core.actions import Action
 from backend.core.difficulty import DifficultyState
 from backend.core.performance import PerformanceLevel, PerformanceProxyConfig, performance_level
 from backend.core.transitions import apply_action
@@ -43,9 +44,18 @@ def run_episode_model_b(
     episode: int,
     *,
     learn: bool = True,
+    continue_across_sessions: bool = False,
 ) -> tuple[EpisodeLog, tuple[PerformanceLevel, ...]]:
     """Play one session with Model B states. With `learn` False the agent acts greedily and
-    nothing is learned or decayed (frozen evaluation). Returns the log and p_1 .. p_k."""
+    nothing is learned or decayed (frozen evaluation). Returns the log and p_1 .. p_k.
+
+    `continue_across_sessions` (D-052, Proposed): when the next session of the same patient
+    starts at the level this one ended at (as in the web app), the last learning step of a
+    COMPLETED session bootstraps from the state after the last set (difficulty and performance
+    level), with that state's mask, instead of being terminal. The agent can then value leaving
+    the patient at a good level for the next session. Quitting stays terminal. The default (False)
+    keeps the D-023 semantics. The logged step is marked as before (terminal=True).
+    """
     space = ModelBStateSpace(config.difficulty)
     if agent.n_states != space.size:
         raise ValueError(f"agent has {agent.n_states} states, Model B has {space.size}")
@@ -86,10 +96,12 @@ def run_episode_model_b(
             safety_stop=False,
         )
         outcome = reward_outcome_of(transition)
-        reward = reward_for_step(observation, outcome, config.reward).total
+        changed = executed is not Action.KEEP  # for the optional change cost (D-050)
+        reward = reward_for_step(observation, outcome, config.reward, difficulty_changed=changed).total
         next_level = performance_level(observation.target_accuracy, performance)
         next_index = space.index_of(next_state, next_level)
-        if transition.is_terminal:
+        bootstrap_completed = continue_across_sessions and outcome is RewardOutcome.SESSION_COMPLETED
+        if transition.is_terminal and not bootstrap_completed:
             next_mask = None
         else:
             next_context = SafetyContext(completed_sets=t + 1, last_target_accuracy=observation.target_accuracy)
@@ -101,8 +113,8 @@ def run_episode_model_b(
                 reward,
                 next_index,
                 next_mask,
-                terminal=transition.is_terminal,
-                truncated=transition.is_truncated,
+                terminal=transition.is_terminal and not bootstrap_completed,
+                truncated=transition.is_truncated or bootstrap_completed,
             )
         steps.append(
             StepRecord(

@@ -10,10 +10,15 @@
 //   s_comp = m / R
 //   total  = w_a·s_acc + w_q·s_q + w_t·s_time + w_c·s_comp
 //            + b (if the session was completed) + challenge(A) − P (if the patient quit)
+//            − c (if the decision changed the difficulty; D-050)
+//
+// The app's reward is the "spec" variant (D-050): accuracy is rewarded as optimal challenge —
+// w_a = 0, and challenge(A) is 1 inside the band, falls to a negative floor when too hard and to
+// 0 when too easy — plus a small cost c for every difficulty change (spec 4.4.4).
 //
 // R = required repetitions, m = performed repetitions, A = hit rate, Q = movement quality, T = set time.
 // All weights come from Python (model/model_a.js). [SIM] values, not clinical.
-// Tests: tests/logic.test.mjs compares against Python on 21 cases (golden).
+// Tests: tests/logic.test.mjs compares against Python on every golden case.
 // =====================================================================
 
 import { MODEL_A } from "./model/model_a.js";
@@ -37,11 +42,15 @@ export function timeScore(secondsPerRep, cfg = REWARD_CONFIG.timeScore) {
   return Math.min(1, Math.max(0, (max - secondsPerRep) / (max - ok)));
 }
 
-/** "Optimal challenge" score in [0,1]: 1 inside the band, falling linearly outside it. */
+/**
+ * "Optimal challenge" score in [floor, 1]: 1 inside the band. Below it (too hard) it falls over
+ * `ramp` down to `floor` (may be negative); above it (too easy) it falls over `rampHigh` down to 0.
+ */
 export function challengeScore(accuracy, cfg) {
   if (!isNum(accuracy) || accuracy < 0 || accuracy > 1) throw new Error(`accuracy must be in [0, 1], got ${accuracy}`);
-  if (accuracy < cfg.bandLow) return Math.max(0, 1 - (cfg.bandLow - accuracy) / cfg.ramp);
-  if (accuracy > cfg.bandHigh) return Math.max(0, 1 - (accuracy - cfg.bandHigh) / cfg.ramp);
+  const floor = cfg.floor ?? 0, rampHigh = cfg.rampHigh ?? cfg.ramp;
+  if (accuracy < cfg.bandLow) return Math.max(floor, 1 - (cfg.bandLow - accuracy) / cfg.ramp);
+  if (accuracy > cfg.bandHigh) return Math.max(0, 1 - (accuracy - cfg.bandHigh) / rampHigh);
   return 1;
 }
 
@@ -61,8 +70,9 @@ function fsum(values) {
  * @param obs { requiredRepetitions, completedRepetitions, completed, earlyTermination,
  *              targetAccuracy (0–1 or null), movementQuality (0–1 or null), completionTimeS }
  * @param outcome one of OUTCOME
+ * @param opts.difficultyChanged true when the decision did not KEEP (for the change cost, D-050)
  */
-export function rewardForStep(obs, outcome, cfg = REWARD_CONFIG) {
+export function rewardForStep(obs, outcome, cfg = REWARD_CONFIG, { difficultyChanged = false } = {}) {
   const R = obs.requiredRepetitions, m = obs.completedRepetitions;
   const A = obs.targetAccuracy, Q = obs.movementQuality, T = obs.completionTimeS;
   if (!Number.isInteger(R) || R < 1) throw new Error(`requiredRepetitions must be >= 1, got ${R}`);
@@ -84,11 +94,14 @@ export function rewardForStep(obs, outcome, cfg = REWARD_CONFIG) {
   const bonus = outcome === OUTCOME.SESSION_COMPLETED ? cfg.sessionCompletionBonus : 0;
   const challenge = cfg.challenge && A !== null ? cfg.challenge.weight * challengeScore(A, cfg.challenge) : 0;
   const penalty = outcome === OUTCOME.PATIENT_QUIT ? cfg.quitPenalty : 0; // never on SAFETY_STOP
+  const change = difficultyChanged ? (cfg.changeCost ?? 0) : 0;
   const missing = [["accuracy", A === null], ["movement_quality", Q === null], ["time", m === 0]]
     .filter(([, miss]) => miss).map(([n]) => n);
   return {
     accuracy, movementQuality: quality, time, completion, sessionCompletionBonus: bonus, challenge,
-    quitPenalty: penalty, total: fsum([accuracy, quality, time, completion, bonus, challenge, -penalty]),
+    quitPenalty: penalty, changeCost: change,
+    total: change ? fsum([fsum([accuracy, quality, time, completion, bonus, challenge, -penalty]), -change])
+      : fsum([accuracy, quality, time, completion, bonus, challenge, -penalty]),
     outcome, missing,
   };
 }
