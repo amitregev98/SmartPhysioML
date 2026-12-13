@@ -769,3 +769,48 @@ decision-log IDs.
   app's real agent, safety gate and online learning, and shows the difficulty per set, the hit rate and
   the agent's explanation. Nothing is saved. The demo patient (`docs/js/demo.js`) is a simple
   illustrative model, separate from the backend's simulator and not clinical.
+<<<<<<< Updated upstream
+=======
+
+### D-059: "Agent decisions" view for the physiotherapist
+- **Status:** Approved by the project owner (2026-12-13). Read-only UI.
+- **Decision:** the physiotherapist's patient screen shows, for the last five sessions of the chosen arm,
+  every set (level, targets reached, movement quality) and the agent's decision after it with its
+  explanation. Tags show when a direction rule limited the options (D-048 "No-harder rule", D-055
+  "No-easier rule"), when the gate overrode the agent, and when the agent explored. Saved text is
+  escaped. Sessions saved before this change still render. `docs/js/decisions.js`; the session record
+  now also stores `highGuardActive`.
+
+### D-060: Robustness — offline use, pauses and speech
+- **Status:** Approved by the project owner (2026-12-13).
+- **Decision:**
+  1. Firestore uses a persistent local cache (`data.js`): data loads without a connection, and a
+     session saved offline stays on the phone and uploads when the connection returns. Saving no longer
+     blocks: both writes are queued at once and the summary appears after at most 6 s
+     (`settle.js`), with a message when the save is still pending. Previously the level update waited
+     for the session write and never ran offline.
+  2. A service worker (`docs/sw.js`) keeps a copy of the app (network first, so updates arrive) and of
+     the pinned Firebase, MediaPipe and pose-model files (cache first). After one online visit the app,
+     including demo mode, opens without a connection. Firebase sign-in and database traffic is not
+     intercepted.
+  3. Leaving the app mid-exercise (a call, another app) pauses the session; if another app takes the
+     camera, the session pauses and "Keep going" restarts the camera. No misses are counted while paused.
+  4. Speech uses an English voice explicitly (phones set to Hebrew may default to a Hebrew voice) and
+     waits briefly after cancelling an utterance (a Safari issue).
+  5. Connection-aware messages when offline.
+
+### D-061: Trial tools — accuracy test, CSV export and analysis
+- **Status:** Approved by the project owner (2026-12-13). Measurement tooling; the operational
+  definitions marked TBD in `docs/TRIAL_PROTOCOL.md` need the advisor's approval.
+- **Decision:** every session now saves its frame statistics (`perf`: frames, detection rate, mean and
+  95th-percentile processing time; `docs/js/metrics.js`). Settings → Accuracy test lets an examiner
+  compare the app's shoulder angle (median of the last second) with a goniometer reading, per
+  participant, arm, lighting and position; captures stay on the device until exported. Sessions export
+  as CSV from the patient's Progress screen and the physiotherapist's patient screen
+  (`docs/js/export.js`). `scripts/analyze_trial.py` computes spec metrics I–III from the files
+  (standard library only); `docs/TRIAL_PROTOCOL.md` describes the stage-1 trial and the metric-V
+  questionnaire.
+- **Interpretations (TBD):** metric I counts a participant × lighting scenario as tracked at a mean
+  detection rate of at least 90 %; metric III uses the per-frame processing time, a lower bound of the
+  movement-to-feedback delay.
+>>>>>>> Stashed changes

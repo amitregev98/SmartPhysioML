@@ -15,6 +15,13 @@ import {
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
+<<<<<<< Updated upstream
+=======
+import { FrameStats, captureFrom } from "../js/metrics.js";
+import { sessionsCsv, measurementsCsv, fileSlug, SESSION_COLUMNS } from "../js/export.js";
+import { settle } from "../js/settle.js";
+import { sessionRows, decisionSummary, decisionsHtml } from "../js/decisions.js";
+>>>>>>> Stashed changes
 import { runDemo, DEMO_PROFILES, difficultyIndex } from "../js/demo.js";
 import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "../js/positioning.js";
 import { QualityTracker, QUALITY_CONFIG, trunkTiltDeg, shoulderRise, repQuality, setQuality } from "../js/quality.js";
@@ -523,6 +530,110 @@ test("demo: difficulty index matches the backend's definition (0 easiest, 1 hard
   near(difficultyIndex(INITIAL_STATE), (2 / 4 + 1 / 2 + 1 / 3) / 3, 1e-12);
 });
 
+<<<<<<< Updated upstream
+=======
+// --- Agent decisions view (physiotherapist) ---
+const D0 = { target_angle_level: 2, target_zone_level: 1, repetitions_level: 1 };
+const sampleSession = (o = {}) => ({
+  date: "2026-12-10T10:00:00Z", completed: true,
+  setResults: [{ difficulty: D0, reps: 5, hits: 5, quality: 0.9 }, { difficulty: { ...D0, target_zone_level: 0 }, reps: 5, hits: 2, quality: null }],
+  decisions: [{ policy: "dyna-q (model B)", executed: "DECREASE_ZONE", reason: "You reached 100%…", overridden: false, guardActive: false, highGuardActive: true, explored: false }],
+  ...o,
+});
+
+test("decisions: one row per set, with the decision taken after it", () => {
+  const rows = sessionRows(sampleSession());
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].label, "90° · ±10° · 5 reps");
+  assert.equal(rows[0].pct, 100);
+  assert.equal(rows[0].quality, 90);
+  assert.equal(rows[0].decision.text, "Smaller target zone");
+  assert.equal(rows[0].decision.direction, 1);
+  assert.equal(rows[0].decision.safety, true); // the high-accuracy guard was active
+  assert.deepEqual(rows[0].decision.rules, ["No-easier rule"]);
+  assert.equal(rows[0].decision.overridden, false);
+  assert.equal(rows[1].decision, null);
+});
+
+test("decisions: summary counts directions and safety-rule cases", () => {
+  const t = decisionSummary([sampleSession(), sampleSession()]);
+  assert.deepEqual(t, { decisions: 2, harder: 2, easier: 0, same: 0, safety: 2, explored: 0 });
+});
+
+test("decisions: saved text is escaped, and old sessions without decisions still render", () => {
+  const html = decisionsHtml([sampleSession({ decisions: [{ executed: "KEEP", reason: "<img src=x onerror=alert(1)>" }] })]);
+  assert.ok(!html.includes("<img"));
+  assert.ok(html.includes("&lt;img"));
+  const old = decisionsHtml([{ date: "2026-12-01T10:00:00Z", setResults: [{ difficulty: { level: 2 }, reps: 5, hits: 3 }] }]);
+  assert.ok(old.includes("Set 1"));
+  assert.equal(decisionsHtml([]).includes("No sessions"), true);
+});
+
+// --- Robustness ---
+test("offline save: settle reports 'saved', 'pending' after the time limit, and passes a failure on", async () => {
+  assert.equal(await settle(Promise.resolve(1), 50), "saved");
+  assert.equal(await settle(new Promise(() => {}), 20), "pending"); // offline: never confirmed
+  await assert.rejects(settle(Promise.reject(new Error("denied")), 50), /denied/);
+});
+
+test("service worker keeps a copy of every app file", () => {
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  const dir = new URL("../js/", import.meta.url);
+  const files = [...readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => `./js/${f}`),
+    ...readdirSync(new URL("model/", dir)).map((f) => `./js/model/${f}`)];
+  for (const f of files) assert.ok(sw.includes(`"${f}"`), `${f} is missing from sw.js APP_FILES`);
+});
+
+// --- Trial measurements and export ---
+test("frame stats: mean, 95th percentile and detection rate", () => {
+  const f = new FrameStats();
+  for (let i = 1; i <= 100; i++) f.add(i, i % 10 !== 0); // 1..100 ms, every tenth frame without the arm
+  const s = f.summary();
+  assert.equal(s.frames, 100);
+  assert.equal(s.detectionRate, 0.9);
+  assert.equal(s.meanMs, 50.5);
+  assert.equal(s.p95Ms, 95);
+  assert.equal(new FrameStats().summary().meanMs, null);
+});
+
+test("accuracy capture: median angle of the last second of detected frames", () => {
+  const samples = [
+    { t: -1, angle: 10, visible: true, tookMs: 20 },     // older than 3 s → in neither window
+    { t: 2100, angle: 88, visible: true, tookMs: 30 },
+    { t: 2400, angle: null, visible: false, tookMs: 30 },
+    { t: 2700, angle: 90, visible: true, tookMs: 30 },
+    { t: 2900, angle: 200, visible: true, tookMs: 30 },  // an outlier: the median ignores it
+  ];
+  const c = captureFrom(samples, 3000);
+  assert.equal(c.appAngle, 90);
+  assert.equal(c.frames, 4);            // frames in the last 3 s
+  assert.equal(c.detectionRate, 0.75);
+  assert.equal(c.meanMs, 30);
+  assert.equal(captureFrom([], 0).appAngle, null);
+});
+
+test("sessions CSV: one row per set, quoted text, decisions and performance", () => {
+  const csv = sessionsCsv([{
+    date: "2026-12-12T10:00:00Z", side: "right", completed: true, perf: { frames: 900, detectionRate: 0.97, meanMs: 31.2, p95Ms: 48 },
+    setResults: [{ difficulty: D0, reps: 5, hits: 4, avgTimeMs: 2500, maxAngle: 92.34, quality: 0.8 }, { difficulty: D0, reps: 5, hits: 5 }],
+    decisions: [{ executed: "KEEP", reason: 'You reached 80%, "medium"', guardActive: false, highGuardActive: false, explored: false }],
+  }], "P1");
+  const lines = csv.trim().split("\r\n");
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0].split(",").length, SESSION_COLUMNS.length);
+  assert.ok(lines[1].startsWith("P1,2026-12-12T10:00:00Z,right,yes,1,90,10,5,4,0.8,2.5,92.3,0.8,KEEP,"));
+  assert.ok(lines[1].includes('"You reached 80%, ""medium"""'));
+  assert.ok(lines[1].endsWith(",900,0.97,31.2,48"));
+  assert.ok(lines[2].includes(",2,90,10,5,5,1,"));
+});
+
+test("measurements CSV: the error is app minus goniometer", () => {
+  const csv = measurementsCsv([{ participant: "P2", time: "t", arm: "left", lighting: "Dim", position: "120°", appAngle: 116.4, goniometer: 120, frames: 80, detectionRate: 1, meanMs: 25 }]);
+  assert.ok(csv.split("\r\n")[1].startsWith("P2,t,left,Dim,120°,116.4,120,-3.6,80,1,25"));
+  assert.equal(fileSlug("Dana Levi"), "Dana-Levi");
+});
+
+>>>>>>> Stashed changes
 test("physiotherapist code: normalisation", () => {
   // the function doesn't depend on Firebase, so a copy of it is tested
   const normalizeCode = (raw) => {

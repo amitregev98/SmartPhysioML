@@ -182,6 +182,24 @@
       <div class="voice-line teal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="voice-text"></span></div>
     </div>
 
+    <!-- accuracy test panel (trial measurements, spec 4.9 metrics I–III) -->
+    <div class="ex-panel measure-panel" id="measure-panel" hidden>
+      <div class="m-head">
+        <div><div class="m-angle"><span id="m-angle">–</span>°</div><div class="m-sub">Shoulder angle measured by the app</div></div>
+        <div class="m-detect" id="m-detect">Detection –</div>
+      </div>
+      <div class="m-grid">
+        <label>Participant<input id="m-participant" type="text" placeholder="P1" autocomplete="off"/></label>
+        <label>Arm<select id="m-arm"><option value="right">Right</option><option value="left">Left</option></select></label>
+        <label>Lighting<select id="m-lighting"><option>Normal</option><option>Dim</option><option>Bright</option><option>Backlit</option></select></label>
+        <label>Position<select id="m-position"><option>30°</option><option>60°</option><option selected>90°</option><option>120°</option><option>150°</option><option>Other</option></select></label>
+        <label class="wide">Goniometer reading (°)<input id="m-gonio" type="number" inputmode="decimal" min="0" max="180" step="1" placeholder="e.g. 88"/></label>
+      </div>
+      <button class="btn primary" id="btn-m-capture">Capture</button>
+      <div class="m-foot"><span id="m-status">No captures yet</span><span class="grow"></span>
+        <button class="link-light" id="btn-m-export">Export CSV</button><button class="link-light" id="btn-m-clear">Clear</button></div>
+    </div>
+
     <!-- exercise panel -->
     <div class="ex-panel" id="ex-panel" hidden>
       <div class="voice-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="voice-text"></span></div>
@@ -282,6 +300,7 @@
       <div class="segmented" id="prog-arms" role="group" aria-label="Arm"></div>
       <div class="prog-body" id="prog-body"></div>
       <button class="btn primary" id="btn-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share</button>
+      <button class="btn soft" id="btn-export-mine">Export my data (CSV)</button>
       <button class="link-btn center" id="btn-sample">Add sample history (for demos)</button>
     </div>
     <nav class="tabbar patient-tabs" style="grid-template-columns: repeat(3, 1fr)" aria-label="Main"><button class="tab" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button><button class="tab on" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>Progress</button><button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button></nav>
@@ -321,6 +340,11 @@
         <div class="code-big" id="set-my-code">–</div>
         <p class="muted small">Patients enter this code in the app to share their progress with you.</p>
       </div>
+
+      <button class="card demo-entry" id="btn-measure">
+        <div><div class="card-title">Accuracy test</div><div class="muted small">For the trial: compare the app's angle with a goniometer</div></div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
 
       <button class="card demo-entry" data-go="demo">
         <div><div class="card-title">Demo mode</div><div class="muted small">See how the agent adapts, with a simulated patient</div></div>
@@ -386,6 +410,15 @@
       </div>
       <div class="segmented" id="pd-arms" role="group" aria-label="Arm"></div>
       <div class="card" id="pd-level"></div>
+<<<<<<< Updated upstream
+=======
+      <div class="card" id="pd-decisions-card">
+        <h2 class="card-title">Agent decisions</h2>
+        <div class="muted tiny">Why the adaptive agent changed the exercise after each set</div>
+        <div id="pd-decisions"></div>
+        <button class="btn soft small" id="btn-export-patient">Export this patient's data (CSV)</button>
+      </div>
+>>>>>>> Stashed changes
       <div class="prog-body" id="pd-body"></div>
       <p class="fineprint">Read-only view</p>
     </div>

@@ -397,3 +397,42 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .demo-dir.down { color: var(--teal-dark); }
 .demo-dir.same { color: var(--navy); }
 @keyframes demo-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+<<<<<<< Updated upstream
+=======
+
+/* ---------- Agent decisions (physiotherapist) ---------- */
+.chip.amber { background: #FFF4DB; color: #8A5A00; }
+#pd-decisions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.dec-session { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; }
+.dec-session summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.dec-session summary::-webkit-details-marker { display: none; }
+.dec-session summary .chip { margin-left: auto; }
+.dec-session[open] summary { margin-bottom: 8px; }
+.dec-row { border-top: 1px solid var(--line); padding: 8px 0 2px; display: flex; flex-direction: column; gap: 3px; }
+.dec-top { display: flex; justify-content: space-between; gap: 8px; }
+.dec { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dec.up { color: #B45309; }
+.dec.down { color: var(--teal-dark); }
+.dec.same { color: var(--navy); }
+.dec .tag { font-weight: 600; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.dec-row .why { font-size: 13px; color: var(--muted); }
+
+/* ---------- Accuracy test (trial) ---------- */
+.measure-panel { gap: 10px; }
+.m-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.m-angle { font: 800 44px/1 var(--display); color: #fff; }
+.m-sub { font-size: 12px; color: #A9BBD3; }
+.m-detect { font-size: 13px; font-weight: 600; color: #9FF0CF; text-align: right; }
+.m-detect.low { color: #FFB020; }
+.m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.m-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #A9BBD3; }
+.m-grid label.wide { grid-column: 1 / -1; }
+.m-grid input, .m-grid select { height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; padding: 0 10px; font-size: 15px; }
+.m-grid select option { color: #0B2A5B; }
+.m-foot { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #DCE6F2; }
+.link-light { background: none; border: 0; color: #9FF0CF; font-weight: 600; font-size: 13px; padding: 4px 0; }
+.btn.small { height: 40px; font-size: 14px; margin-top: 8px; }
+.measure-panel .btn.primary { background: var(--teal); }
+.m-foot .link-light, .m-detect { white-space: nowrap; }
+.m-foot span:first-child { flex: 1; }
+>>>>>>> Stashed changes
