@@ -9,7 +9,7 @@
 //   offline cache (data.js).
 // =====================================================================
 
-const APP_CACHE = "smartphysio-app-v1";
+const APP_CACHE = "smartphysio-app-v2";
 const LIB_CACHE = "smartphysio-libs-v1";
 
 // Keep in sync with the files in docs/ (tests/logic.test.mjs checks every js/ file is listed).
@@ -17,8 +17,8 @@ const APP_FILES = [
   "./", "./index.html", "./manifest.json", "./css/style.css",
   "./img/logo.png", "./icons/icon-192.png", "./icons/icon-512.png",
   "./js/adapt.js", "./js/data.js", "./js/decisions.js", "./js/demo.js", "./js/difficulty.js",
-  "./js/draw.js", "./js/exercise.js", "./js/firebase-config.js", "./js/geometry.js",
-  "./js/learner.js", "./js/main.js", "./js/pose.js", "./js/positioning.js", "./js/progress.js",
+  "./js/draw.js", "./js/exercise.js", "./js/export.js", "./js/firebase-config.js", "./js/geometry.js",
+  "./js/learner.js", "./js/main.js", "./js/metrics.js", "./js/pose.js", "./js/positioning.js", "./js/progress.js",
   "./js/quality.js", "./js/reward.js", "./js/rl.js", "./js/settle.js", "./js/voice.js", "./js/wakelock.js",
   "./js/model/model_a.js", "./js/model/dyna_q_prior.json",
 ];

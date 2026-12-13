@@ -796,3 +796,18 @@ decision-log IDs.
   4. Speech uses an English voice explicitly (phones set to Hebrew may default to a Hebrew voice) and
      waits briefly after cancelling an utterance (a Safari issue).
   5. Connection-aware messages when offline.
+
+### D-061: Trial tools — accuracy test, CSV export and analysis
+- **Status:** Approved by the project owner (2026-12-13). Measurement tooling; the operational
+  definitions marked TBD in `docs/TRIAL_PROTOCOL.md` need the advisor's approval.
+- **Decision:** every session now saves its frame statistics (`perf`: frames, detection rate, mean and
+  95th-percentile processing time; `docs/js/metrics.js`). Settings → Accuracy test lets an examiner
+  compare the app's shoulder angle (median of the last second) with a goniometer reading, per
+  participant, arm, lighting and position; captures stay on the device until exported. Sessions export
+  as CSV from the patient's Progress screen and the physiotherapist's patient screen
+  (`docs/js/export.js`). `scripts/analyze_trial.py` computes spec metrics I–III from the files
+  (standard library only); `docs/TRIAL_PROTOCOL.md` describes the stage-1 trial and the metric-V
+  questionnaire.
+- **Interpretations (TBD):** metric I counts a participant × lighting scenario as tracked at a mean
+  detection rate of at least 90 %; metric III uses the per-frame processing time, a lower bound of the
+  movement-to-feedback delay.
