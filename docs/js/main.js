@@ -31,6 +31,7 @@ import { keepScreenOn, allowScreenOff } from "./wakelock.js";
 import { QualityTracker, setQuality } from "./quality.js";
 import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "./positioning.js";
 import { runDemo, DEMO_PROFILES } from "./demo.js";
+import { decisionsHtml } from "./decisions.js";
 
 const SETS = SETS_PER_SESSION; // from Model A (Python)
 const REST_SEC = 30;
@@ -138,7 +139,7 @@ data.onAuth(async (fbUser) => {
     await afterLogin();
   } catch (err) {
     console.error(err);
-    toast("Couldn't load your account. Check your connection.");
+    toast(navigator.onLine ? "Couldn't load your account. Check your connection." : "You're offline. Connect once to sign in on this phone.");
     show("login");
   } finally { busy(false); }
 });
@@ -322,6 +323,12 @@ async function startCamera() {
   });
   $("video").srcObject = stream;
   await $("video").play();
+  // Another app may take the camera mid-session: pause instead of getting stuck.
+  stream.getVideoTracks()[0].addEventListener("ended", () => {
+    if (state.session && CAMERA_MODES.includes(state.mode) && !state.paused) {
+      pauseSession("Camera stopped", "The camera stopped, maybe another app is using it. Tap Keep going to restart it.");
+    }
+  });
 }
 function stopCamera() {
   const stream = $("video").srcObject;
@@ -329,6 +336,7 @@ function stopCamera() {
   $("video").srcObject = null;
 }
 function explainError(err) {
+  if (!navigator.onLine && !state.detector) return "You're offline. The pose model has to download once with an internet connection.";
   if (err && err.name === "NotAllowedError") return "Camera access was blocked. Allow camera access in your browser settings and try again.";
   if (err && err.name === "NotFoundError") return "No camera was found on this device.";
   if (!window.isSecureContext) return "The camera only works over https.";
@@ -342,15 +350,32 @@ function explainError(err) {
 // The exercise is paused while the question is open (no misses are counted).
 $("btn-exit").addEventListener("click", () => {
   if (!state.session) { stopAll(); show("home"); return; }
-  const n = state.session.sets.length;
-  $("end-text").textContent = n === 0
-    ? "Nothing has been saved yet. You can start again any time."
-    : `Your ${n} completed ${n === 1 ? "set is" : "sets are"} saved. The adaptive agent will take into account that you stopped early.`;
-  state.paused = true;
-  $("end-confirm").hidden = false;
+  pauseSession("End session?", "");
   say("Paused.");
 });
-$("btn-end-cancel").addEventListener("click", resumeFromPause);
+
+const CAMERA_MODES = ["calibrating", "countdown", "exercise"];
+
+/** Pause the camera part of a session and ask whether to keep going or end it. */
+function pauseSession(title, note) {
+  const n = state.session.sets.length;
+  const saved = n === 0
+    ? "Nothing has been saved yet. You can start again any time."
+    : `Your ${n} completed ${n === 1 ? "set is" : "sets are"} saved. The adaptive agent will take into account that you stopped early.`;
+  $("end-title").textContent = title;
+  $("end-text").textContent = note ? `${note} ${saved}` : saved;
+  state.paused = true;
+  $("end-confirm").hidden = false;
+}
+
+// Leaving the app mid-exercise (a call, another app) pauses the session, so no misses are counted.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state.session && CAMERA_MODES.includes(state.mode) && !state.paused) {
+    pauseSession("Paused", "The session paused while you were away.");
+  }
+});
+
+$("btn-end-cancel").addEventListener("click", () => { resumeFromPause(); });
 $("btn-end-confirm").addEventListener("click", () => {
   $("end-confirm").hidden = true;
   state.paused = false;
@@ -359,7 +384,12 @@ $("btn-end-confirm").addEventListener("click", () => {
 });
 
 /** Continue after "Keep going": calibration restarts, the countdown restarts, and in a set a fresh target is shown. */
-function resumeFromPause() {
+async function resumeFromPause() {
+  const track = $("video").srcObject && $("video").srcObject.getVideoTracks()[0];
+  if (!track || track.readyState === "ended") {
+    try { await startCamera(); } // the camera was taken by another app or stopped while away
+    catch (err) { console.error(err); $("end-text").textContent = explainError(err); return; }
+  }
   $("end-confirm").hidden = true;
   state.paused = false;
   const now = Math.max(performance.now(), state.lastTimestamp + 1);
@@ -732,16 +762,24 @@ async function finishSession({ quit = false } = {}) {
     decisions: ses.decisions.map((d) => ({
       policy: d.policy, proposed: d.proposed.name, executed: d.executed.name,
       overridden: d.overridden, reason: d.reason, next: d.next,
-      ...(d.performance ? { performance: d.performance, explored: d.explored, stateIndex: d.stateIndex, guardActive: d.guardActive } : {}),
+      ...(d.performance ? {
+        performance: d.performance, explored: d.explored, stateIndex: d.stateIndex,
+        guardActive: d.guardActive, highGuardActive: d.highGuardActive,
+      } : {}),
     })),
     ...(ses.learner ? { learning: ses.learner.log } : {}),
   };
   // Save to Firebase: the session + the arm's new difficulty (the next session continues from it)
   try {
-    await data.saveSession(record, ses.difficulty);
-    if (ses.learner) {
-      try { await data.saveAgent(ses.side, ses.learner.agent.toJSON()); }
-      catch (err) { console.warn("agent not saved (check the Firestore rules for /agents)", err); }
+    const saving = data.saveSession(record, ses.difficulty);
+    const agentSaving = ses.learner
+      ? data.saveAgent(ses.side, ses.learner.agent.toJSON()).catch((err) => console.warn("agent not saved (check the Firestore rules for /agents)", err))
+      : Promise.resolve();
+    const writes = Promise.all([saving, agentSaving]);
+    const status = await data.settle(writes); // a quick failure throws → the catch below
+    if (status === "pending") {
+      toast("Saved on this phone. It will upload when you're back online.");
+      writes.catch((err) => { console.error(err); toast("The saved session couldn't be uploaded."); });
     }
     state.user.difficulty = { ...state.user.difficulty, [ses.side]: ses.difficulty };
     state.sessions[ses.side].push(record);
@@ -980,7 +1018,9 @@ function renderPatientDetail() {
     <div class="params"><div><div class="k">Target angle</div><div class="v">${angleDeg(d)}°</div></div>
       <div><div class="k">Target zone</div><div class="v">±${toleranceDeg(d)}°</div></div>
       <div><div class="k">Reps per set</div><div class="v">${repsOf(d)}</div></div></div>`;
-  renderProgressInto($("pd-body"), p.sessions.filter((s) => s.side === state.pdArm));
+  const armSessions = p.sessions.filter((s) => s.side === state.pdArm);
+  $("pd-decisions").innerHTML = decisionsHtml(armSessions); // decisions.js escapes all saved text
+  renderProgressInto($("pd-body"), armSessions);
 }
 
 // =====================================================================
@@ -1100,3 +1140,12 @@ $("btn-demo-run").addEventListener("click", async () => {
   };
   step();
 });
+
+// =====================================================================
+// OFFLINE — keep a copy of the app on the phone (sw.js) and tell the user about the connection
+// =====================================================================
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("service worker not registered", err));
+}
+window.addEventListener("offline", () => toast("You're offline. Sessions are saved on this phone and upload later."));
+window.addEventListener("online", () => toast("Back online."));

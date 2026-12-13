@@ -147,6 +147,7 @@ export class SessionLearner {
     this.pending = { stateIndex: s, action: executed.index, nextDifficulty: next };
     const decision = {
       policy: "dyna-q (model B)", proposed, executed, overridden: !permitted, explored, guardActive: guarded,
+      highGuardActive: highGuardActive(obs.targetAccuracy),
       performance: PERFORMANCE_LEVELS[level], stateIndex: s, before: { ...this.difficulty }, next,
       qValues: Array.from(this.agent.q[s]), reason: reasonText(executed, level, obs.targetAccuracy, explored, guarded),
     };

@@ -7,7 +7,7 @@ import {
   angleBetween, shoulderElevation, clockPosition, hourToElevation, median,
 } from "../js/geometry.js";
 import { Calibration, ClockExercise, PHASE, RETURN_TIMEOUT_MS } from "../js/exercise.js";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import {
   N_STATES, N_ACTIONS, INITIAL_STATE, ACTIONS, KEEP, stateIndex, validActions, applyAction, actionByName,
   hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState, repsOf,
@@ -15,6 +15,8 @@ import {
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
+import { settle } from "../js/settle.js";
+import { sessionRows, decisionSummary, decisionsHtml } from "../js/decisions.js";
 import { runDemo, DEMO_PROFILES, difficultyIndex } from "../js/demo.js";
 import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "../js/positioning.js";
 import { QualityTracker, QUALITY_CONFIG, trunkTiltDeg, shoulderRise, repQuality, setQuality } from "../js/quality.js";
@@ -22,10 +24,10 @@ import { DynaQAgent } from "../js/rl.js";
 import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf, permittedMask } from "../js/learner.js";
 
 let passed = 0;
+const tests = [];
+// Tests are collected first and run in order at the end, so async tests are awaited.
 function test(name, fn) {
-  fn();
-  passed++;
-  console.log("✓", name);
+  tests.push([name, fn]);
 }
 const near = (a, b, eps = 0.5) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 
@@ -523,6 +525,58 @@ test("demo: difficulty index matches the backend's definition (0 easiest, 1 hard
   near(difficultyIndex(INITIAL_STATE), (2 / 4 + 1 / 2 + 1 / 3) / 3, 1e-12);
 });
 
+// --- Agent decisions view (physiotherapist) ---
+const D0 = { target_angle_level: 2, target_zone_level: 1, repetitions_level: 1 };
+const sampleSession = (o = {}) => ({
+  date: "2026-12-10T10:00:00Z", completed: true,
+  setResults: [{ difficulty: D0, reps: 5, hits: 5, quality: 0.9 }, { difficulty: { ...D0, target_zone_level: 0 }, reps: 5, hits: 2, quality: null }],
+  decisions: [{ policy: "dyna-q (model B)", executed: "DECREASE_ZONE", reason: "You reached 100%…", overridden: false, guardActive: false, highGuardActive: true, explored: false }],
+  ...o,
+});
+
+test("decisions: one row per set, with the decision taken after it", () => {
+  const rows = sessionRows(sampleSession());
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].label, "90° · ±10° · 5 reps");
+  assert.equal(rows[0].pct, 100);
+  assert.equal(rows[0].quality, 90);
+  assert.equal(rows[0].decision.text, "Smaller target zone");
+  assert.equal(rows[0].decision.direction, 1);
+  assert.equal(rows[0].decision.safety, true); // the high-accuracy guard was active
+  assert.deepEqual(rows[0].decision.rules, ["No-easier rule"]);
+  assert.equal(rows[0].decision.overridden, false);
+  assert.equal(rows[1].decision, null);
+});
+
+test("decisions: summary counts directions and safety-rule cases", () => {
+  const t = decisionSummary([sampleSession(), sampleSession()]);
+  assert.deepEqual(t, { decisions: 2, harder: 2, easier: 0, same: 0, safety: 2, explored: 0 });
+});
+
+test("decisions: saved text is escaped, and old sessions without decisions still render", () => {
+  const html = decisionsHtml([sampleSession({ decisions: [{ executed: "KEEP", reason: "<img src=x onerror=alert(1)>" }] })]);
+  assert.ok(!html.includes("<img"));
+  assert.ok(html.includes("&lt;img"));
+  const old = decisionsHtml([{ date: "2026-12-01T10:00:00Z", setResults: [{ difficulty: { level: 2 }, reps: 5, hits: 3 }] }]);
+  assert.ok(old.includes("Set 1"));
+  assert.equal(decisionsHtml([]).includes("No sessions"), true);
+});
+
+// --- Robustness ---
+test("offline save: settle reports 'saved', 'pending' after the time limit, and passes a failure on", async () => {
+  assert.equal(await settle(Promise.resolve(1), 50), "saved");
+  assert.equal(await settle(new Promise(() => {}), 20), "pending"); // offline: never confirmed
+  await assert.rejects(settle(Promise.reject(new Error("denied")), 50), /denied/);
+});
+
+test("service worker keeps a copy of every app file", () => {
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  const dir = new URL("../js/", import.meta.url);
+  const files = [...readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => `./js/${f}`),
+    ...readdirSync(new URL("model/", dir)).map((f) => `./js/model/${f}`)];
+  for (const f of files) assert.ok(sw.includes(`"${f}"`), `${f} is missing from sw.js APP_FILES`);
+});
+
 test("physiotherapist code: normalisation", () => {
   // the function doesn't depend on Firebase, so a copy of it is tested
   const normalizeCode = (raw) => {
@@ -542,4 +596,9 @@ test("'last trained' text", () => {
   assert.equal(lastTrainedText([{ date: new Date(2026, 11, 1, 9).toISOString() }], today), "Last: 4 days ago");
 });
 
+for (const [name, fn] of tests) {
+  await fn();
+  passed++;
+  console.log("✓", name);
+}
 console.log(`\nAll ${passed} tests passed ✔`);
