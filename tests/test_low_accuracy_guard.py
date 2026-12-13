@@ -99,3 +99,45 @@ def test_model_b_runner_never_executes_a_harder_action_after_a_low_set() -> None
         for call in agent.calls:
             if call["next_mask"] is not None:
                 assert not any(call["next_mask"][action_index(a)] for a in HARDER)
+
+
+# --- D-055: no easier action after a high-accuracy set ----------------------------------------------
+
+from backend.safety.constraints import NoEasierAfterHighAccuracyConstraint  # noqa: E402
+
+HIGH = NoEasierAfterHighAccuracyConstraint(0.9)
+BOTH = SafetyGate(DIFFICULTY, [GUARD, HIGH])
+EASIER = frozenset(a for a in Action if difficulty_direction(a) < 0)
+
+
+@pytest.mark.parametrize("accuracy", [0.9, 0.95, 1.0])
+@pytest.mark.parametrize("state", ALL_STATES)
+def test_high_accuracy_forbids_every_easier_action(state: DifficultyState, accuracy: float) -> None:
+    permitted = BOTH.permitted_actions(state, context(accuracy))
+    assert not permitted & EASIER
+    assert Action.KEEP in permitted
+    harder_valid = {a for a in valid_actions(state, DIFFICULTY) if difficulty_direction(a) > 0}
+    assert harder_valid <= permitted
+
+
+@pytest.mark.parametrize("accuracy", [0.6, 0.75, 0.8999])
+def test_middle_accuracy_leaves_both_directions_open(accuracy: float) -> None:
+    plain = SafetyGate(DIFFICULTY)
+    for state in ALL_STATES:
+        assert BOTH.permitted_actions(state, context(accuracy)) == plain.permitted_actions(state, context(accuracy))
+
+
+def test_high_guard_without_accuracy_permits_everything() -> None:
+    for state in ALL_STATES:
+        assert BOTH.permitted_actions(state, context(None)) == SafetyGate(DIFFICULTY).permitted_actions(state, context(None))
+
+
+@pytest.mark.parametrize("bad", [0.0, 1.5, math.nan])
+def test_high_guard_rejects_invalid_thresholds(bad: float) -> None:
+    with pytest.raises(ValueError):
+        NoEasierAfterHighAccuracyConstraint(bad)
+
+
+def test_review_overrides_an_easier_proposal_after_a_high_set() -> None:
+    decision = BOTH.review(DifficultyState(2, 1, 1), Action.DECREASE_ANGLE, context(1.0))
+    assert decision.overridden and difficulty_direction(decision.executed_action) >= 0

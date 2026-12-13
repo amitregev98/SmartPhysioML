@@ -368,3 +368,32 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .params > div { background: #F2F6FA; border-radius: 12px; padding: 10px; }
 .params .k { font-size: 11px; color: var(--muted); }
 .params .v { font: 800 17px var(--display); }
+
+/* ---------- Demo mode ---------- */
+.segmented.four { grid-template-columns: 1fr 1fr; }
+.demo-entry { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; border: 0; width: 100%; cursor: pointer; }
+.demo-entry svg { width: 22px; height: 22px; fill: none; stroke: var(--muted-2); stroke-width: 2; flex: none; }
+#screen-demo .scroll > * { flex-shrink: 0; }
+.demo-chart { width: 100%; height: auto; display: block; }
+.demo-chart * { stroke: none; }
+.demo-chart text { fill: var(--muted-2); }
+.demo-chart .grid { stroke: var(--line) !important; stroke-width: 1; }
+.demo-chart .sep { stroke: var(--muted-2) !important; stroke-width: 1; stroke-dasharray: 3 3; opacity: .5; }
+.demo-chart .dbar { fill: var(--teal-soft); }
+.demo-chart .dline { fill: none; stroke: var(--navy) !important; stroke-width: 2.5; stroke-linejoin: round; }
+.demo-chart .ddot { fill: var(--navy); }
+.demo-chart text { font: 600 9px Inter, system-ui, sans-serif; fill: var(--muted-2); }
+.demo-legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.demo-legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.lg-line { width: 16px; height: 3px; background: var(--navy); border-radius: 2px; }
+.lg-bar { width: 10px; height: 10px; background: var(--teal-soft); border: 1px solid #BFE6E2; border-radius: 2px; }
+.demo-list { display: flex; flex-direction: column; gap: 10px; }
+.demo-session { font: 700 13px var(--display); color: var(--muted); margin-top: 6px; }
+.demo-set { background: #fff; border-radius: 16px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(11,42,91,.08); display: flex; flex-direction: column; gap: 6px; animation: demo-in .25s ease-out; }
+.demo-set .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.demo-set .why { font-size: 13px; color: var(--muted); }
+.demo-dir { font-weight: 700; font-size: 13px; }
+.demo-dir.up { color: #B45309; }
+.demo-dir.down { color: var(--teal-dark); }
+.demo-dir.same { color: var(--navy); }
+@keyframes demo-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

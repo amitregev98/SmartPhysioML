@@ -120,6 +120,8 @@ def build_model() -> dict[str, object]:
         "safety": {
             # D-048 (Proposed): no harder action after a set below this accuracy. [SIM]
             "noHarderBelowAccuracy": pretrain.LOW_ACCURACY_GUARD,
+            # D-055 (Proposed): no easier action after a set at or above this accuracy. [SIM]
+            "noEasierFromAccuracy": pretrain.HIGH_ACCURACY_GUARD,
         },
         "learning": {
             "learningRate": q_config.learning_rate,
@@ -205,7 +207,7 @@ def _golden_guard(config) -> list[dict[str, object]]:
     cases = []
     for index in range(space.size):
         state = space.state_at(index)
-        for accuracy in (0.0, 0.3, 0.5999, 0.6, 0.85, 1.0):
+        for accuracy in (0.0, 0.3, 0.5999, 0.6, 0.85, 0.8999, 0.9, 1.0):
             permitted = gate.permitted_actions(state, SafetyContext(completed_sets=1, last_target_accuracy=accuracy))
             cases.append({
                 "levels": {d.value: state.level(d) for d in DIMENSIONS},

@@ -698,3 +698,74 @@ decision-log IDs.
   adjustments 0.57 (rule 0.86; spec target 0.9 not met). The shipped prior (seed 2026, fixed in advance)
   completes 0.99–1.00 on every profile except fatigue_sensitive (0.95). Seed variance stays large
   (appropriate 0.10–0.80); single-seed numbers must not be reported alone.
+
+### D-053: Ensemble prior with longer training
+- **Status:** Rejected (project owner and Claude, 2026-12-13), after evaluation.
+- **Proposal:** make the web agent less dependent on one training seed by averaging the Q-tables of five
+  Model B agents (seeds 2026, 11, 12, 13, 14) and training each for 60,000 sessions instead of 30,000
+  (the learning curve was still rising), evaluated on fresh patients (evaluation seed 2027).
+- **Result** (`scripts/evaluate_web_agent.py`, courses, 300 sessions per profile): with longer training
+  every agent converged to the same policy — move to one easy level (D 0.28 for every profile) and keep
+  it. Completion 1.00 on every profile, but appropriate adjustments 0.02 for the ensemble (0.15 for
+  single seeds) and no personalisation. Under the D-050 reward the long-run optimum is "safe and easy":
+  the challenge term does not outweigh completion, time and quit risk.
+- **Consequence** (superseded by D-056, which uses the ensemble at 30,000 sessions): the app kept the
+  D-052 prior (seed 2026, 30,000 sessions). Re-checked on the fresh
+  patients of evaluation seed 2027 it gives completion 0.99, wrong-direction adjustments 0.08 and
+  appropriate adjustments 0.43, the same as on evaluation seed 77. Its behaviour is that of a partly
+  trained agent (effectively early stopping), which must be stated when presenting it.
+- **Open:** a reward in which optimal challenge outweighs safety (for example a larger challenge
+  weight) so that the converged policy personalises; not tested. `QLearningAgent.load_q_table` and
+  `train_ensemble` stay for experiments.
+
+### D-054: Larger optimal-challenge weight
+- **Status:** Rejected (project owner and Claude, 2026-12-13), after evaluation.
+- **Proposal:** after D-053, raise the challenge weight of the "spec" reward from 1 to 3 so that the
+  converged policy keeps patients in the 0.6–0.9 band (`scripts/experiment_challenge_weight.py`).
+- **Result** (3 seeds, 30,000 and 60,000 sessions, fresh patients of evaluation seed 2027): completion
+  0.98–1.00, appropriate adjustments 0.20–0.75, wrong-direction adjustments 0.13–0.38, and in some seeds
+  advanced patients got easier sessions than limited ones. No better than D-052.
+- **Finding:** in the simulator advanced patients succeed at nearly every level, so their accuracy stays
+  above the band and no reward weight gives the agent a signal that a harder level is worth it.
+
+### D-055: No easier action after a high-accuracy set
+- **Status:** Proposed (project owner and Claude, 2026-12-13).
+- **Context:** the agent sometimes made the exercise easier after a set at or above 0.9 accuracy, which
+  the spec rules out (4.4.4: when performance shows the difficulty is too low, move to a more
+  challenging state or keep it) and which looks wrong to a patient or a physiotherapist.
+- **Decision (proposal):** `NoEasierAfterHighAccuracyConstraint(0.9)` in `backend/safety/constraints.py`,
+  the mirror of D-048: after a set at or above the threshold every easier action is removed; KEEP and
+  harder actions stay. Enforced at run time with D-048 (`make_gate(guard=True)`, `docs/js/learner.js`,
+  golden-tested on 480 cases). Threshold [SIM], equal to the Model B HIGH level.
+- **Result** (the D-052 prior, fresh patients, evaluation seeds 77 and 2027): wrong-direction adjustments
+  0.08 → 0.00; advanced patients' difficulty 0.47 → 0.77 while limited patients stay at 0.44;
+  completion 0.99 → 0.96, fatigue_sensitive 0.94 → 0.80 (rule baseline 0.69).
+
+### D-056: Ensemble prior (mean of five agents, 30,000 sessions each)
+- **Status:** Proposed (project owner and Claude, 2026-12-13).
+- **Context:** single-seed results vary strongly (for example fatigue_sensitive completion 0.37–0.92).
+- **Decision (proposal):** the app's prior is the mean Q-table of five Model B agents (seeds 2026, 11, 12,
+  13, 14), each trained as in D-047…D-052 for 30,000 sessions (`train_ensemble`,
+  `QLearningAgent.load_q_table`), run with both direction guards (D-048, D-055).
+- **Result, fresh patients (evaluation seed 2027), against the single seed-2026 agent:** completion 1.00
+  vs 0.96, fatigue_sensitive 0.99 vs 0.80, appropriate adjustments 0.69 vs 0.36, wrong direction 0.00 vs
+  0.00, difficulty limited 0.38 vs 0.43 and advanced 0.45 vs 0.77. The ensemble is more reliable and
+  meets the spec metrics better, but challenges advanced patients less; it keeps them at a level more
+  often. The owner chose it for reliability and safety (a patient who finishes at a slightly easy level
+  keeps training; quitting is what the project tries to prevent). The variant was compared after the
+  seed-77 evaluation and confirmed on the fresh seed-2027 patients.
+
+### D-057: Positioning before calibration (the whole clock must be visible)
+- **Status:** Approved by the project owner (2026-12-13). UI behaviour, no clinical values.
+- **Decision:** during calibration the clock is drawn around the patient and the arm is measured only
+  while the whole clock fits on screen: the numbers, the sides and the lowest target (30°) above the
+  bottom panel. Otherwise calibration restarts and the patient hears one instruction (step back, step
+  closer, move left or right in the patient's own frame, or centre the phone). The position must hold
+  for 500 ms. `docs/js/positioning.js`, tested in `docs/tests/logic.test.mjs`.
+
+### D-058: Demo mode
+- **Status:** Approved by the project owner (2026-12-13).
+- **Decision:** Settings → Demo mode runs three sessions of a simulated demo patient (four types) with the
+  app's real agent, safety gate and online learning, and shows the difficulty per set, the hit rate and
+  the agent's explanation. Nothing is saved. The demo patient (`docs/js/demo.js`) is a simple
+  illustrative model, separate from the backend's simulator and not clinical.

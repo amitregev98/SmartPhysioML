@@ -119,3 +119,30 @@ def test_quit_stays_terminal_even_when_continuing() -> None:
         training_config(), simulation_example_performance_config(), 0, continue_across_sessions=True,
     )
     assert agent.calls[-1]["terminal"] and agent.calls[-1]["reward"] < 0
+
+
+# --- D-053: loading a Q-table (ensemble prior) -------------------------------------------------------
+
+
+def _agent() -> "QLearningAgent":
+    from backend.rl.q_learning import QLearningAgent
+
+    return QLearningAgent(4, NUMBER_OF_ACTIONS, greedy_config(), np.random.default_rng(0))
+
+
+def test_load_q_table_replaces_values_with_a_copy() -> None:
+    agent = _agent()
+    table = np.arange(4 * NUMBER_OF_ACTIONS, dtype=float).reshape(4, NUMBER_OF_ACTIONS)
+    agent.load_q_table(table)
+    table[0, 0] = 99.0  # changing the source afterwards does not change the agent
+    assert agent.q_table[0, 0] == 0.0 and agent.q_table[3, 6] == 27.0
+
+
+def test_load_q_table_rejects_wrong_shape_and_non_finite_values() -> None:
+    agent = _agent()
+    with pytest.raises(ValueError):
+        agent.load_q_table(np.zeros((3, NUMBER_OF_ACTIONS)))
+    bad = np.zeros((4, NUMBER_OF_ACTIONS))
+    bad[1, 2] = np.nan
+    with pytest.raises(ValueError):
+        agent.load_q_table(bad)

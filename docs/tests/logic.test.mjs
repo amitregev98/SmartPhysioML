@@ -15,6 +15,8 @@ import {
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
+import { runDemo, DEMO_PROFILES, difficultyIndex } from "../js/demo.js";
+import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "../js/positioning.js";
 import { QualityTracker, QUALITY_CONFIG, trunkTiltDeg, shoulderRise, repQuality, setQuality } from "../js/quality.js";
 import { DynaQAgent } from "../js/rl.js";
 import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf, permittedMask } from "../js/learner.js";
@@ -350,6 +352,27 @@ test("spec test 3: after missed targets the trained agent never makes it harder 
   }
 });
 
+test("D-055: after a very good set the trained agent never makes it easier (all 60 states, greedy and random)", () => {
+  for (const epsilon of [0, 1]) {
+    const agent = makeAgent(null, prior, Math.random);
+    for (let s = 0; s < 60; s++) {
+      const d = { target_angle_level: Math.floor(s / 12), target_zone_level: Math.floor(s / 4) % 3, repetitions_level: s % 4 };
+      const n = repsOf(d);
+      for (const hits of [n, Math.ceil(n * 0.9)]) {
+        const dec = new SessionLearner(agent, d, 5, epsilon).afterSet(obsFull(d, hits));
+        assert.ok(dec.executed.difficultyDirection >= 0, `${JSON.stringify(d)} hits ${hits}: ${dec.executed.name}`);
+      }
+    }
+  }
+});
+
+test("high guard boundary: 0.8999 still allows easier actions, 0.9 does not", () => {
+  const d = { ...INITIAL_STATE };
+  assert.ok(permittedMask(d, 0.8999).some((m, i) => m && ACTIONS[i].difficultyDirection < 0));
+  assert.ok(!permittedMask(d, 0.9).some((m, i) => m && ACTIONS[i].difficultyDirection < 0));
+  assert.ok(permittedMask(d, 1)[KEEP.index]);
+});
+
 test("safety guard boundary: 60% accuracy is not low, so harder actions stay permitted", () => {
   const d = { ...INITIAL_STATE };
   assert.ok(permittedMask(d, 0.6).some((m, i) => m && ACTIONS[i].difficultyDirection > 0));
@@ -427,6 +450,77 @@ test("reward uses the measured movement quality", () => {
   const withQ = rewardForStep(observationOf({ difficulty: d, done: n, hits: n, totalTimeMs: n * 3000, quality: 0.8 }), "CONTINUE");
   near(withQ.total - without.total, 0.8, 1e-12);
   assert.ok(!withQ.missing.includes("movement_quality"));
+});
+
+// --- Positioning before calibration ---
+// A portrait camera image 720×1280, fully visible; the bottom panel starts at y = 1000.
+const VIS = { x: 0, y: 0, w: 720, h: 1280 };
+const place = (cx, cy, r) => placementInstruction({ x: cx, y: cy }, r, 20, VIS, 1000);
+
+test("positioning: a clock that fits → OK", () => {
+  assert.equal(place(360, 500, 220), PLACEMENT.OK);
+});
+
+test("positioning: too big → step back, too small → step closer", () => {
+  assert.equal(place(360, 500, 360), PLACEMENT.STEP_BACK);
+  assert.equal(place(360, 500, 120), PLACEMENT.STEP_CLOSER);
+});
+
+test("positioning: the screen is a mirror — cut on the screen's right → move to YOUR left", () => {
+  assert.equal(place(560, 500, 220), PLACEMENT.MOVE_LEFT);
+  assert.equal(place(160, 500, 220), PLACEMENT.MOVE_RIGHT);
+});
+
+test("positioning: the lowest target must stay above the bottom panel", () => {
+  // bottom = cy + 0.866·r + pad; with r = 220 and cy = 850 it reaches 1060 > 1000
+  assert.equal(place(360, 850, 220), PLACEMENT.STEP_BACK);
+  assert.equal(place(360, 850, 160), PLACEMENT.CENTER); // already small: the phone must be adjusted
+  assert.equal(place(360, 150, 160), PLACEMENT.CENTER);  // top of the clock cut off
+});
+
+test("positioning: every instruction has a spoken text", () => {
+  for (const p of Object.values(PLACEMENT)) assert.ok(PLACEMENT_TEXT[p]);
+});
+
+test("positioning: calibration may start only after the spot holds for 500 ms", () => {
+  const t = new PlacementTracker();
+  assert.equal(t.update(PLACEMENT.STEP_BACK, 0).ready, false);
+  assert.equal(t.update(PLACEMENT.OK, 100).changed, true);
+  assert.equal(t.update(PLACEMENT.OK, 599).ready, false);
+  assert.equal(t.update(PLACEMENT.OK, 600).ready, true);
+  assert.equal(t.update(PLACEMENT.MOVE_LEFT, 700).ready, false); // moved away → start over
+  t.update(PLACEMENT.OK, 800);
+  assert.equal(t.update(PLACEMENT.OK, 1200).ready, false);
+});
+
+// --- Demo mode ---
+test("demo: 3 sessions × 5 sets, reproducible with the same seed, difficulty carried over", () => {
+  const a = runDemo(prior, "advanced", { sessions: 3, seed: 42 });
+  const b = runDemo(prior, "advanced", { sessions: 3, seed: 42 });
+  assert.equal(a.length, 15);
+  assert.deepEqual(a.map((e) => [e.hits, e.label]), b.map((e) => [e.hits, e.label]));
+  for (let i = 1; i < a.length; i++) {
+    const prev = a[i - 1];
+    const expected = prev.decision ? prev.decision.next : prev.difficulty; // last set of a session → next session starts there
+    assert.deepEqual(a[i].difficulty, expected);
+  }
+});
+
+test("demo: the agent's choices respect both direction guards for every demo patient", () => {
+  for (const key of Object.keys(DEMO_PROFILES)) {
+    for (const e of runDemo(prior, key, { sessions: 3, seed: 3 })) {
+      if (!e.decision) continue;
+      const dir = e.decision.executed.difficultyDirection;
+      if (e.accuracy < 0.6) assert.ok(dir <= 0, `${key}: harder after ${e.accuracy}`);
+      if (e.accuracy >= 0.9) assert.ok(dir >= 0, `${key}: easier after ${e.accuracy}`);
+    }
+  }
+});
+
+test("demo: difficulty index matches the backend's definition (0 easiest, 1 hardest)", () => {
+  assert.equal(difficultyIndex({ target_angle_level: 0, target_zone_level: 2, repetitions_level: 0 }), 0);
+  assert.equal(difficultyIndex({ target_angle_level: 4, target_zone_level: 0, repetitions_level: 3 }), 1);
+  near(difficultyIndex(INITIAL_STATE), (2 / 4 + 1 / 2 + 1 / 3) / 3, 1e-12);
 });
 
 test("physiotherapist code: normalisation", () => {

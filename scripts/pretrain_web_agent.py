@@ -39,7 +39,10 @@ from backend.rl.dyna_q import DynaQAgent, DynaQConfig, ModelKind  # noqa: E402
 from backend.rl.q_learning import spec_example_config  # noqa: E402
 from backend.rl.model_b import ModelBStateSpace  # noqa: E402
 from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace  # noqa: E402
-from backend.safety.constraints import NoHarderAfterLowAccuracyConstraint  # noqa: E402
+from backend.safety.constraints import (  # noqa: E402
+    NoEasierAfterHighAccuracyConstraint,
+    NoHarderAfterLowAccuracyConstraint,
+)
 from backend.safety.gate import SafetyGate  # noqa: E402
 from backend.simulation.patient import SyntheticPatient  # noqa: E402
 from backend.simulation.profiles import PROFILE_NAMES, get_profile  # noqa: E402
@@ -55,14 +58,20 @@ OUTPUT = ROOT / "docs" / "js" / "model" / "dyna_q_prior.json"
 
 # [SIM] settings of the pre-training run. Fixed before the run, not tuned on its result.
 SEED = 2026
-SESSIONS_PER_PROFILE = 5000  # 6 x 5000 = 30000 sessions, as in Tsiakas 2015 section 6 (first run used 1000; see D-047)
+SESSIONS_PER_PROFILE = 5000  # 6 x 5000 = 30000 sessions, as in Tsiakas 2015 section 6 (see D-047)
+# D-056 (Proposed): the app's prior is the mean Q-table of one Model B agent per seed, each trained for
+# 30000 sessions (variance reduction). D-053 (Rejected) was the same ensemble at 60000 sessions.
+ENSEMBLE_SEEDS = (2026, 11, 12, 13, 14)
 PLANNING_STEPS = 100  # spec Fig. 4 / Tsiakas setting; the strongest variant in docs/EXPERIMENTS.md 8.2
 # "spec" (D-050, Proposed): the reward of spec 4.4.3 / 4.4.4 — accuracy rewarded as optimal challenge
 # (best inside 0.6–0.9, negative when too hard, near zero when too easy) instead of raw success, plus a
 # small cost for every difficulty change. Values fixed before the first run with this reward.
 # "challenge" was the D-047 reward (default reward + the original optimal-challenge bump).
 REWARD = "spec"
-EVALUATION_SEED = 77  # new patients for the frozen evaluation (never seen in training)
+CHALLENGE_WEIGHT = 1.0  # weight of the optimal-challenge term in the "spec" reward [SIM]
+# New patients for the frozen evaluation (never seen in training). 77 was used to choose between
+# variants; D-053 re-checked the shipped prior on fresh patients (seed 2027) with the same results.
+EVALUATION_SEED = 77
 EVALUATION_SESSIONS = 300  # per profile and policy
 # D-051 (Proposed): a simulated patient does a COURSE of sessions, each starting at the difficulty the
 # previous one ended at, as in the web app (the level is saved per arm). After a course a new patient
@@ -84,9 +93,18 @@ def final_state(log: EpisodeLog, start: DifficultyState) -> DifficultyState:
     return log.steps[-1].next_state if log.steps else start
 
 
+# D-055 (Proposed): after a set at or above this accuracy the gate forbids easier actions. Equal to the
+# Model B HIGH threshold. [SIM], not clinical. Enforced at run time together with the D-048 guard.
+HIGH_ACCURACY_GUARD = simulation_example_performance_config().high_from
+
+
 def make_gate(difficulty, guard: bool) -> SafetyGate:
-    """Level bounds only, plus the low-accuracy guard when `guard` is True."""
-    constraints = [NoHarderAfterLowAccuracyConstraint(LOW_ACCURACY_GUARD)] if guard else []
+    """Level bounds only, plus the run-time direction guards (D-048, D-055) when `guard` is True."""
+    constraints = (
+        [NoHarderAfterLowAccuracyConstraint(LOW_ACCURACY_GUARD), NoEasierAfterHighAccuracyConstraint(HIGH_ACCURACY_GUARD)]
+        if guard
+        else []
+    )
     return SafetyGate(difficulty, constraints)
 
 
@@ -100,7 +118,7 @@ def reward_config():
             reward,
             accuracy_weight=0.0,  # raw success is not rewarded on its own (spec: "too easy → little reward")
             challenge=ChallengeShapingConfig(
-                weight=1.0, band_low=0.6, band_high=0.9,
+                weight=CHALLENGE_WEIGHT, band_low=0.6, band_high=0.9,
                 ramp=0.3, floor=-1.0,  # too hard: 1 at 0.6, 0 at 0.3, -1 at 0.0
                 ramp_high=0.1,  # too easy: 1 at 0.9, 0 at 1.0
             ),
@@ -173,6 +191,35 @@ def pretrain(
     return agent, stats
 
 
+def _train_b_with_seed(seed: int) -> tuple[np.ndarray, np.ndarray, dict[str, object]]:
+    """Train one Model B agent with `seed` (worker process). Returns its Q-table, update counts, stats."""
+    global SEED
+    SEED = seed
+    agent, stats = pretrain("B", guard=False)
+    return agent.q_table, agent.update_counts, stats
+
+
+def train_ensemble(
+    seeds: tuple[int, ...] = ENSEMBLE_SEEDS,
+) -> tuple[DynaQAgent, list[dict[str, object]], np.ndarray]:
+    """Train one Model B agent per seed (2 processes) and return an agent whose Q-table is their mean (D-053)."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(_train_b_with_seed, seeds))
+    config = training_config()
+    space = ModelBStateSpace(config.difficulty)
+    agent = DynaQAgent(
+        space.size, NUMBER_OF_ACTIONS, spec_example_config(),
+        DynaQConfig(planning_steps=PLANNING_STEPS, model_kind=ModelKind.LAST_OBSERVATION),
+        np.random.default_rng(0), np.random.default_rng(1),
+    )
+    agent.load_q_table(np.mean([q for q, _, _ in results], axis=0))
+    counts = np.sum([c for _, c, _ in results], axis=0)
+    stats = [dict(s, seed=seed) for seed, (_, _, s) in zip(seeds, results)]
+    return agent, stats, counts
+
+
 def _completed(log: EpisodeLog) -> int:
     """1 if the session was completed, else 0."""
     return int(not log.first_set_quit and bool(log.steps) and log.steps[-1].reward_outcome.name == "SESSION_COMPLETED")
@@ -225,14 +272,17 @@ def evaluate(agent_b: DynaQAgent, agent_a: DynaQAgent) -> dict[str, dict[str, di
 
 def build_prior() -> dict[str, object]:
     """The JSON document the web app loads."""
-    agent, stats = pretrain("B", guard=False)
-    agent_a, _ = pretrain("A")
+    agent, stats, counts = train_ensemble()
+    global SEED
+    SEED = ENSEMBLE_SEEDS[0]
+    agent_a, _ = pretrain("A")  # single seed, for comparison only
     q = agent.q_table
     return {
         "generatedBy": "scripts/pretrain_web_agent.py",
         "simulationOnly": True,
         "settings": {
-            "seed": SEED,
+            "ensembleSeeds": list(ENSEMBLE_SEEDS),
+            "ensemble": "mean of the Q-tables of one Model B agent per seed (D-056)",
             "profiles": list(PROFILE_NAMES),
             "sessionsPerProfile": SESSIONS_PER_PROFILE,
             "planningSteps": PLANNING_STEPS,
@@ -240,8 +290,9 @@ def build_prior() -> dict[str, object]:
             "reward": REWARD,
             "initialLevels": list(INITIAL_LEVELS),
             "setsPerSession": DEFAULT_SETS_PER_SESSION,
-            "safety": "trained with level bounds only; the app adds the low-accuracy guard at run time (D-048)",
+            "safety": "trained with level bounds only; the app adds the direction guards at run time (D-048, D-055)",
             "lowAccuracyGuard": LOW_ACCURACY_GUARD,
+            "highAccuracyGuard": HIGH_ACCURACY_GUARD,
         },
         "stateModel": "B",
         "performanceThresholds": {
@@ -259,7 +310,7 @@ def build_prior() -> dict[str, object]:
         "nActions": int(q.shape[1]),
         # Rounded to 6 decimals: enough for the greedy choice, keeps the file small and stable.
         "q": [[round(float(v), 6) for v in row] for row in q],
-        "updateCounts": agent.update_counts.astype(np.int64).tolist(),
+        "updateCounts": counts.astype(np.int64).tolist(),
     }
 
 
