@@ -397,3 +397,20 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .demo-dir.down { color: var(--teal-dark); }
 .demo-dir.same { color: var(--navy); }
 @keyframes demo-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Agent decisions (physiotherapist) ---------- */
+.chip.amber { background: #FFF4DB; color: #8A5A00; }
+#pd-decisions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.dec-session { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; }
+.dec-session summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.dec-session summary::-webkit-details-marker { display: none; }
+.dec-session summary .chip { margin-left: auto; }
+.dec-session[open] summary { margin-bottom: 8px; }
+.dec-row { border-top: 1px solid var(--line); padding: 8px 0 2px; display: flex; flex-direction: column; gap: 3px; }
+.dec-top { display: flex; justify-content: space-between; gap: 8px; }
+.dec { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dec.up { color: #B45309; }
+.dec.down { color: var(--teal-dark); }
+.dec.same { color: var(--navy); }
+.dec .tag { font-weight: 600; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.dec-row .why { font-size: 13px; color: var(--muted); }

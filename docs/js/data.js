@@ -24,7 +24,8 @@ import {
   signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection,
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  doc, getDoc, setDoc, updateDoc, addDoc, collection,
   query, where, orderBy, getDocs, writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -32,7 +33,20 @@ import { INITIAL_STATE } from "./difficulty.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Local cache on the phone: data loads without a connection, and writes made offline are kept
+// on the device and uploaded automatically when the connection returns. If the browser does
+// not allow it (for example some private modes), fall back to the default in-memory cache.
+function openDb() {
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch (err) {
+    console.warn("offline cache unavailable, using memory cache", err);
+    return getFirestore(app);
+  }
+}
+const db = openDb();
+
+export { settle } from "./settle.js"; // waits for a write at most a few seconds (offline-safe)
 
 // ---------- Sign-in ----------
 export const onAuth = (fn) => onAuthStateChanged(auth, fn);
@@ -104,10 +118,13 @@ export async function connectTherapist(rawCode) {
 export const disconnectTherapist = () => updateMyProfile({ therapistId: null, therapistName: null });
 
 // ---------- Sessions ----------
-export async function saveSession(session, difficultyAfter) {
+export function saveSession(session, difficultyAfter) {
   const uid = currentUid();
-  await addDoc(collection(db, "users", uid, "sessions"), session);
-  await updateDoc(doc(db, "users", uid), { [`difficulty.${session.side}`]: difficultyAfter });
+  // Both writes are queued at once (not one after the other), so that offline neither waits for the other.
+  return Promise.all([
+    addDoc(collection(db, "users", uid, "sessions"), session),
+    updateDoc(doc(db, "users", uid), { [`difficulty.${session.side}`]: difficultyAfter }),
+  ]);
 }
 
 // ---------- Dyna-Q agent per arm ----------
