@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from backend.core.difficulty import DifficultyState, simulation_example_config  # noqa: E402
 from backend.core.performance import simulation_example_performance_config  # noqa: E402
 from backend.reward.set_reward import (  # noqa: E402
+    ChallengeShapingConfig,
     simulation_example_challenge_config,
     simulation_example_reward_config,
 )
@@ -56,15 +57,31 @@ OUTPUT = ROOT / "docs" / "js" / "model" / "dyna_q_prior.json"
 SEED = 2026
 SESSIONS_PER_PROFILE = 5000  # 6 x 5000 = 30000 sessions, as in Tsiakas 2015 section 6 (first run used 1000; see D-047)
 PLANNING_STEPS = 100  # spec Fig. 4 / Tsiakas setting; the strongest variant in docs/EXPERIMENTS.md 8.2
-REWARD = "challenge"  # default reward + optimal-challenge term (spec 4.4.3 intent; counters the easy-bias, EXPERIMENTS 8.2)
+# "spec" (D-050, Proposed): the reward of spec 4.4.3 / 4.4.4 — accuracy rewarded as optimal challenge
+# (best inside 0.6–0.9, negative when too hard, near zero when too easy) instead of raw success, plus a
+# small cost for every difficulty change. Values fixed before the first run with this reward.
+# "challenge" was the D-047 reward (default reward + the original optimal-challenge bump).
+REWARD = "spec"
 EVALUATION_SEED = 77  # new patients for the frozen evaluation (never seen in training)
 EVALUATION_SESSIONS = 300  # per profile and policy
+# D-051 (Proposed): a simulated patient does a COURSE of sessions, each starting at the difficulty the
+# previous one ended at, as in the web app (the level is saved per arm). After a course a new patient
+# starts at the initial level. [SIM], fixed before the first run with courses.
+COURSE_SESSIONS = 20
+# D-052 (Proposed): a completed session is not the end of learning, the next session continues from its
+# level, so Model B training bootstraps across sessions (see run_episode_model_b).
+CONTINUE_ACROSS_SESSIONS = True
 # D-048 (Proposed): after a set below this accuracy the gate forbids harder actions. Equal to the
 # Model B LOW threshold, so the action mask is a function of the Model B state. [SIM], not clinical.
 # The prior is trained WITHOUT the guard and the guard is enforced at run time (app and evaluation):
 # over seeds 2026/11/12 this was never worse than no guard, while training WITH the guard was
 # unstable across seeds (scripts/check_low_accuracy_guard.py, D-048).
 LOW_ACCURACY_GUARD = simulation_example_performance_config().medium_from
+
+
+def final_state(log: EpisodeLog, start: DifficultyState) -> DifficultyState:
+    """The difficulty the next session of the same patient starts at (the app saves it per arm)."""
+    return log.steps[-1].next_state if log.steps else start
 
 
 def make_gate(difficulty, guard: bool) -> SafetyGate:
@@ -74,10 +91,21 @@ def make_gate(difficulty, guard: bool) -> SafetyGate:
 
 
 def reward_config():
-    """The reward used for pre-training (also exported to the app)."""
+    """The reward used for pre-training (also exported to the app). All values [SIM]."""
     reward = simulation_example_reward_config()
     if REWARD == "challenge":
         reward = replace(reward, challenge=simulation_example_challenge_config())
+    elif REWARD == "spec":
+        reward = replace(
+            reward,
+            accuracy_weight=0.0,  # raw success is not rewarded on its own (spec: "too easy → little reward")
+            challenge=ChallengeShapingConfig(
+                weight=1.0, band_low=0.6, band_high=0.9,
+                ramp=0.3, floor=-1.0,  # too hard: 1 at 0.6, 0 at 0.3, -1 at 0.0
+                ramp_high=0.1,  # too easy: 1 at 0.9, 0 at 1.0
+            ),
+            change_cost=0.25,  # spec 4.4.4: keep the difficulty when it fits, avoid frequent changes
+        )
     return reward
 
 
@@ -92,11 +120,14 @@ def training_config() -> TrainingConfig:
     )
 
 
-def pretrain(model: str = "B", guard: bool = True) -> tuple[DynaQAgent, dict[str, object]]:
+def pretrain(
+    model: str = "B", guard: bool = True, history: list[int] | None = None
+) -> tuple[DynaQAgent, dict[str, object]]:
     """Train one Dyna-Q agent (Model "A" or "B") on all profiles in round robin.
 
     The guard needs the last set's accuracy in the safety context, which only the Model B
-    runner provides; for Model A it has no effect.
+    runner provides; for Model A it has no effect. If `history` is given, 1/0 (session
+    completed or not) is appended for every training session, for learning curves.
     """
     config = training_config()
     n_states = ModelBStateSpace(config.difficulty).size if model == "B" else StateSpace(config.difficulty).size
@@ -110,19 +141,28 @@ def pretrain(model: str = "B", guard: bool = True) -> tuple[DynaQAgent, dict[str
         streams.exploration,
         streams.planning,
     )
-    # One patient object per profile, all drawing from the shared patient stream.
-    patients = [SyntheticPatient(get_profile(name), streams.patient) for name in PROFILE_NAMES]
     performance = simulation_example_performance_config()
     completed = 0
     episode = 0
-    for _ in range(SESSIONS_PER_PROFILE):
-        for patient in patients:
-            if model == "B":
-                log, _ = run_episode_model_b(agent, patient, gate, config, performance, episode)
-            else:
-                log = run_episode(agent, patient, gate, config, episode)
-            completed += _completed(log)
-            episode += 1
+    for _ in range(SESSIONS_PER_PROFILE // COURSE_SESSIONS):
+        # A new patient per profile for every course, all drawing from the shared patient stream.
+        patients = [SyntheticPatient(get_profile(name), streams.patient) for name in PROFILE_NAMES]
+        states = [config.initial_state] * len(patients)
+        for _ in range(COURSE_SESSIONS):
+            for i, patient in enumerate(patients):
+                session = replace(config, initial_state=states[i])
+                if model == "B":
+                    log, _ = run_episode_model_b(
+                        agent, patient, gate, session, performance, episode, continue_across_sessions=CONTINUE_ACROSS_SESSIONS
+                    )
+                else:
+                    log = run_episode(agent, patient, gate, session, episode)
+                states[i] = final_state(log, states[i])
+                done = _completed(log)
+                completed += done
+                if history is not None:
+                    history.append(done)
+                episode += 1
     stats = {
         "sessions": episode,
         "completedSessions": completed,
@@ -161,16 +201,20 @@ def evaluate(agent_b: DynaQAgent, agent_a: DynaQAgent) -> dict[str, dict[str, di
         per_profile: dict[str, dict[str, float]] = {}
         for profile_index, profile in enumerate(PROFILE_NAMES):
             completed, difficulties = 0, []
-            for k in range(EVALUATION_SESSIONS):
-                rng = np.random.default_rng([EVALUATION_SEED, profile_index, k])
+            for j in range(EVALUATION_SESSIONS // COURSE_SESSIONS):  # new patients, one course each
+                rng = np.random.default_rng([EVALUATION_SEED, profile_index, j])
                 patient = SyntheticPatient(get_profile(profile), rng)
-                if policy is None:
-                    agent, agent_gate = model_b[name]
-                    log, _ = run_episode_model_b(agent, patient, agent_gate, config, performance, k, learn=False)
-                else:
-                    log = run_policy_episode(policy, patient, gate, config, k, space=space_a)
-                completed += _completed(log)
-                difficulties += [difficulty_index(step.next_state, config.difficulty) for step in log.steps]
+                state = config.initial_state
+                for k in range(COURSE_SESSIONS):
+                    session = replace(config, initial_state=state)
+                    if policy is None:
+                        agent, agent_gate = model_b[name]
+                        log, _ = run_episode_model_b(agent, patient, agent_gate, session, performance, k, learn=False)
+                    else:
+                        log = run_policy_episode(policy, patient, gate, session, k, space=space_a)
+                    state = final_state(log, state)
+                    completed += _completed(log)
+                    difficulties += [difficulty_index(step.next_state, config.difficulty) for step in log.steps]
             per_profile[profile] = {
                 "completion": round(completed / EVALUATION_SESSIONS, 3),
                 "meanDifficulty": round(sum(difficulties) / len(difficulties), 3) if difficulties else 0.0,

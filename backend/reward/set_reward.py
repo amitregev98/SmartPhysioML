@@ -160,6 +160,9 @@ class ChallengeShapingConfig:
     band_low: float  # 0 <= band_low <= band_high <= 1
     band_high: float
     ramp: float  # > 0: distance outside the band over which the score falls to 0
+    # D-050 (Proposed), both optional; the defaults keep the original bump function:
+    floor: float = 0.0  # in [-1, 0]: lowest score BELOW the band ("too hard" may go negative)
+    ramp_high: float | None = None  # > 0: ramp ABOVE the band ("too easy"); None = `ramp`
 
     def __post_init__(self) -> None:
         weight = _config_real("weight", self.weight)
@@ -168,10 +171,17 @@ class ChallengeShapingConfig:
         ramp = _config_real("ramp", self.ramp, positive=True)
         if not low <= high <= 1.0:
             raise ValueError("the band must satisfy 0 <= band_low <= band_high <= 1")
+        if isinstance(self.floor, bool) or not isinstance(self.floor, (int, float)):
+            raise TypeError(f"floor must be a real number, got {self.floor!r}")
+        if not math.isfinite(self.floor) or not -1.0 <= self.floor <= 0.0:
+            raise ValueError(f"floor must be in [-1, 0], got {self.floor!r}")
+        ramp_high = ramp if self.ramp_high is None else _config_real("ramp_high", self.ramp_high, positive=True)
         object.__setattr__(self, "weight", weight)
         object.__setattr__(self, "band_low", low)
         object.__setattr__(self, "band_high", high)
         object.__setattr__(self, "ramp", ramp)
+        object.__setattr__(self, "floor", float(self.floor))
+        object.__setattr__(self, "ramp_high", ramp_high)
 
 
 @dataclass(frozen=True)
@@ -186,6 +196,9 @@ class RewardConfig:
     quit_penalty: float  # P >= 0, a magnitude that is subtracted
     time_score: TimeScoreConfig
     challenge: ChallengeShapingConfig | None = None  # OFF by default
+    # D-050 (Proposed): cost of every step whose executed action changed the difficulty
+    # (spec 4.4.4: avoid frequent adjustments). 0 = off, the default.
+    change_cost: float = 0.0
 
     def __post_init__(self) -> None:
         for name in (
@@ -195,6 +208,7 @@ class RewardConfig:
             "completion_weight",
             "session_completion_bonus",
             "quit_penalty",
+            "change_cost",
         ):
             object.__setattr__(self, name, _config_real(name, getattr(self, name)))
         if not isinstance(self.time_score, TimeScoreConfig):
@@ -227,8 +241,9 @@ class RewardConfig:
 
     @property
     def min_total(self) -> float:
-        """Smallest possible total: only the quit penalty."""
-        return -self.quit_penalty
+        """Smallest possible total: quit penalty, change cost and the lowest challenge score."""
+        challenge_low = self.challenge.weight * self.challenge.floor if self.challenge is not None else 0.0
+        return math.fsum((-self.quit_penalty, -self.change_cost, challenge_low))
 
 
 @dataclass(frozen=True)
@@ -246,6 +261,7 @@ class RewardBreakdown:
     outcome: RewardOutcome
     missing: tuple[str, ...]  # subset of ("accuracy", "movement_quality", "time"), in this order
     challenge_enabled: bool
+    change_cost: float = 0.0  # >= 0, subtracted in `total` (D-050)
 
 
 def time_score(seconds_per_repetition: float, config: TimeScoreConfig) -> float:
@@ -263,16 +279,19 @@ def time_score(seconds_per_repetition: float, config: TimeScoreConfig) -> float:
 
 
 def challenge_score(accuracy: float, config: ChallengeShapingConfig) -> float:
-    """Optimal-challenge score g(A) in [0, 1] (EXPERIMENTAL).
+    """Optimal-challenge score g(A) in [floor, 1] (EXPERIMENTAL).
 
-    1 inside [band_low, band_high]; outside, it falls linearly to 0 over `ramp`.
+    1 inside [band_low, band_high]. Below the band it falls linearly over `ramp` and keeps
+    falling down to `floor` (0 by default; negative = "too hard is bad", D-050). Above the band
+    it falls linearly over `ramp_high` (default `ramp`) and stops at 0 ("too easy is worth little").
     """
     if not _is_real(accuracy) or not 0.0 <= accuracy <= 1.0:
         raise InvalidObservationError(f"accuracy must be a finite number in [0, 1], got {accuracy!r}")
     if accuracy < config.band_low:
-        return max(0.0, 1.0 - (config.band_low - accuracy) / config.ramp)
+        return max(config.floor, 1.0 - (config.band_low - accuracy) / config.ramp)
     if accuracy > config.band_high:
-        return max(0.0, 1.0 - (accuracy - config.band_high) / config.ramp)
+        ramp_high = config.ramp if config.ramp_high is None else config.ramp_high
+        return max(0.0, 1.0 - (accuracy - config.band_high) / ramp_high)
     return 1.0
 
 
@@ -321,9 +340,16 @@ def _check_outcome(outcome: RewardOutcome, completed: bool, early_termination: b
 
 
 def reward_for_step(
-    observation: ObservedSetPerformance, outcome: RewardOutcome, config: RewardConfig
+    observation: ObservedSetPerformance,
+    outcome: RewardOutcome,
+    config: RewardConfig,
+    *,
+    difficulty_changed: bool = False,
 ) -> RewardBreakdown:
     """Compute the reward of one decision step from the observation of the next set.
+
+    `difficulty_changed` (D-050) is True when the executed action was not KEEP; it only matters
+    when `config.change_cost` > 0.
 
     Raises TypeError for objects of the wrong type (including an observation without
     the seven fields) and InvalidObservationError for bad or contradictory values.
@@ -356,6 +382,8 @@ def reward_for_step(
     if not _is_finite_number(seconds) or seconds < 0:
         raise InvalidObservationError(f"completion_time_s must be finite and >= 0, got {seconds!r}")
     _check_outcome(outcome, completed, early_termination)
+    if not isinstance(difficulty_changed, bool):
+        raise TypeError(f"difficulty_changed must be a bool, got {difficulty_changed!r}")
 
     # Scores in [0, 1]; a missing measurement scores 0 and is reported.
     accuracy_score = 0.0 if accuracy is None else accuracy
@@ -383,10 +411,13 @@ def reward_for_step(
     if config.challenge is not None and accuracy is not None:
         challenge = config.challenge.weight * challenge_score(accuracy, config.challenge)
     penalty = config.quit_penalty if outcome is RewardOutcome.PATIENT_QUIT else 0.0  # never on SAFETY_STOP
+    change = config.change_cost if difficulty_changed else 0.0
 
     total = math.fsum(
         (accuracy_reward, quality_reward, time_reward, completion_reward, bonus, challenge, -penalty)
     )
+    if change:
+        total = math.fsum((total, -change))  # D-050, applied after the EQ9 sum
     return RewardBreakdown(
         accuracy=accuracy_reward,
         movement_quality=quality_reward,
@@ -399,6 +430,7 @@ def reward_for_step(
         outcome=outcome,
         missing=missing,
         challenge_enabled=config.challenge is not None,
+        change_cost=change,
     )
 
 

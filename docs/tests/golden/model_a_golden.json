@@ -3290,7 +3290,25 @@
     "completionTimeS": 10.0
    },
    "outcome": "CONTINUE",
-   "total": 3.666666666666667,
+   "difficultyChanged": false,
+   "total": 2.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 1.0,
+    "movementQuality": null,
+    "completionTimeS": 10.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 1.75,
    "missing": [
     "movement_quality"
    ]
@@ -3306,7 +3324,25 @@
     "completionTimeS": 10.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 4.666666666666667,
+   "difficultyChanged": false,
+   "total": 3.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 1.0,
+    "movementQuality": null,
+    "completionTimeS": 10.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 2.75,
    "missing": [
     "movement_quality"
    ]
@@ -3322,7 +3358,25 @@
     "completionTimeS": 25.0
    },
    "outcome": "CONTINUE",
-   "total": 3.675,
+   "difficultyChanged": false,
+   "total": 2.875,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.8,
+    "movementQuality": null,
+    "completionTimeS": 25.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 2.625,
    "missing": [
     "movement_quality"
    ]
@@ -3338,7 +3392,25 @@
     "completionTimeS": 25.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 4.675,
+   "difficultyChanged": false,
+   "total": 3.875,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.8,
+    "movementQuality": null,
+    "completionTimeS": 25.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 3.625,
    "missing": [
     "movement_quality"
    ]
@@ -3354,7 +3426,23 @@
     "completionTimeS": 40.0
    },
    "outcome": "CONTINUE",
-   "total": 2.9333333333333336,
+   "difficultyChanged": false,
+   "total": 2.533333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.4,
+    "movementQuality": 0.7,
+    "completionTimeS": 40.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 2.283333333333333,
    "missing": []
   },
   {
@@ -3368,7 +3456,23 @@
     "completionTimeS": 40.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 3.9333333333333336,
+   "difficultyChanged": false,
+   "total": 3.533333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.4,
+    "movementQuality": 0.7,
+    "completionTimeS": 40.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 3.283333333333333,
    "missing": []
   },
   {
@@ -3382,6 +3486,41 @@
     "completionTimeS": 60.0
    },
    "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 0.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": null,
+    "completionTimeS": 60.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": -0.25,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": null,
+    "completionTimeS": 60.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
    "total": 1.0,
    "missing": [
     "movement_quality"
@@ -3398,6 +3537,101 @@
     "completionTimeS": 60.0
    },
    "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 0.75,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.6667,
+    "movementQuality": 0.9,
+    "completionTimeS": 13.5
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 3.8375,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.6667,
+    "movementQuality": 0.9,
+    "completionTimeS": 13.5
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 3.5875,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.6667,
+    "movementQuality": 0.9,
+    "completionTimeS": 13.5
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
+   "total": 4.8375,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.6667,
+    "movementQuality": 0.9,
+    "completionTimeS": 13.5
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 4.5875,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.857,
+    "movementQuality": null,
+    "completionTimeS": 70.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 2.25,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.857,
+    "movementQuality": null,
+    "completionTimeS": 70.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
    "total": 2.0,
    "missing": [
     "movement_quality"
@@ -3405,34 +3639,6 @@
   },
   {
    "observation": {
-    "requiredRepetitions": 3,
-    "completedRepetitions": 3,
-    "completed": true,
-    "earlyTermination": false,
-    "targetAccuracy": 0.6667,
-    "movementQuality": 0.9,
-    "completionTimeS": 13.5
-   },
-   "outcome": "CONTINUE",
-   "total": 4.5042,
-   "missing": []
-  },
-  {
-   "observation": {
-    "requiredRepetitions": 3,
-    "completedRepetitions": 3,
-    "completed": true,
-    "earlyTermination": false,
-    "targetAccuracy": 0.6667,
-    "movementQuality": 0.9,
-    "completionTimeS": 13.5
-   },
-   "outcome": "SESSION_COMPLETED",
-   "total": 5.5042,
-   "missing": []
-  },
-  {
-   "observation": {
     "requiredRepetitions": 7,
     "completedRepetitions": 7,
     "completed": true,
@@ -3441,8 +3647,9 @@
     "movementQuality": null,
     "completionTimeS": 70.0
    },
-   "outcome": "CONTINUE",
-   "total": 3.107,
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
+   "total": 3.25,
    "missing": [
     "movement_quality"
    ]
@@ -3458,7 +3665,8 @@
     "completionTimeS": 70.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 4.107,
+   "difficultyChanged": true,
+   "total": 3.0,
    "missing": [
     "movement_quality"
    ]
@@ -3474,7 +3682,23 @@
     "completionTimeS": 120.0
    },
    "outcome": "CONTINUE",
-   "total": 3.283333333333333,
+   "difficultyChanged": false,
+   "total": 2.000000000000001,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 0.5,
+    "completionTimeS": 120.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 1.7500000000000009,
    "missing": []
   },
   {
@@ -3488,7 +3712,23 @@
     "completionTimeS": 120.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 4.283333333333333,
+   "difficultyChanged": false,
+   "total": 3.000000000000001,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 0.5,
+    "completionTimeS": 120.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 2.750000000000001,
    "missing": []
   },
   {
@@ -3502,7 +3742,25 @@
     "completionTimeS": 9.0
    },
    "outcome": "PATIENT_QUIT",
-   "total": -2.495833333333333,
+   "difficultyChanged": false,
+   "total": -2.995833333333333,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 2,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": 0.5,
+    "movementQuality": null,
+    "completionTimeS": 9.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "difficultyChanged": true,
+   "total": -3.245833333333333,
    "missing": [
     "movement_quality"
    ]
@@ -3518,7 +3776,27 @@
     "completionTimeS": 0.0
    },
    "outcome": "PATIENT_QUIT",
+   "difficultyChanged": false,
    "total": -5.0,
+   "missing": [
+    "accuracy",
+    "movement_quality",
+    "time"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 0,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": null,
+    "movementQuality": null,
+    "completionTimeS": 0.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "difficultyChanged": true,
+   "total": -5.25,
    "missing": [
     "accuracy",
     "movement_quality",
@@ -3536,7 +3814,25 @@
     "completionTimeS": 8.0
    },
    "outcome": "PATIENT_QUIT",
-   "total": -1.9047619047619047,
+   "difficultyChanged": false,
+   "total": -3.571428571428571,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 3,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": 1.0,
+    "movementQuality": null,
+    "completionTimeS": 8.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "difficultyChanged": true,
+   "total": -3.821428571428571,
    "missing": [
     "movement_quality"
    ]
@@ -3552,7 +3848,25 @@
     "completionTimeS": 20.0
    },
    "outcome": "CONTINUE",
-   "total": 3.7,
+   "difficultyChanged": false,
+   "total": 3.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.7,
+    "movementQuality": null,
+    "completionTimeS": 20.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 2.75,
    "missing": [
     "movement_quality"
    ]
@@ -3568,7 +3882,25 @@
     "completionTimeS": 20.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 4.7,
+   "difficultyChanged": false,
+   "total": 4.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.7,
+    "movementQuality": null,
+    "completionTimeS": 20.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 3.75,
    "missing": [
     "movement_quality"
    ]
@@ -3584,7 +3916,25 @@
     "completionTimeS": 100.0
    },
    "outcome": "CONTINUE",
-   "total": 2.9,
+   "difficultyChanged": false,
+   "total": 2.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.9,
+    "movementQuality": null,
+    "completionTimeS": 100.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 1.75,
    "missing": [
     "movement_quality"
    ]
@@ -3600,7 +3950,307 @@
     "completionTimeS": 100.0
    },
    "outcome": "SESSION_COMPLETED",
-   "total": 3.9,
+   "difficultyChanged": false,
+   "total": 3.0,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.9,
+    "movementQuality": null,
+    "completionTimeS": 100.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 2.75,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.1,
+    "movementQuality": 0.3,
+    "completionTimeS": 90.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 1.0083333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.1,
+    "movementQuality": 0.3,
+    "completionTimeS": 90.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 0.7583333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.1,
+    "movementQuality": 0.3,
+    "completionTimeS": 90.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
+   "total": 2.0083333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 10,
+    "completedRepetitions": 10,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.1,
+    "movementQuality": 0.3,
+    "completionTimeS": 90.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 1.7583333333333333,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.3333,
+    "movementQuality": null,
+    "completionTimeS": 30.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 1.361,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.3333,
+    "movementQuality": null,
+    "completionTimeS": 30.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 1.111,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.3333,
+    "movementQuality": null,
+    "completionTimeS": 30.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
+   "total": 2.3609999999999998,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 3,
+    "completedRepetitions": 3,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.3333,
+    "movementQuality": null,
+    "completionTimeS": 30.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 2.1109999999999998,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 1.0,
+    "completionTimeS": 12.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 3.500000000000001,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 1.0,
+    "completionTimeS": 12.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": 3.250000000000001,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 1.0,
+    "completionTimeS": 12.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
+   "total": 4.500000000000001,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 5,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.95,
+    "movementQuality": 1.0,
+    "completionTimeS": 12.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 4.250000000000001,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": 0.2,
+    "completionTimeS": 84.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": false,
+   "total": 0.2,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": 0.2,
+    "completionTimeS": 84.0
+   },
+   "outcome": "CONTINUE",
+   "difficultyChanged": true,
+   "total": -0.04999999999999999,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": 0.2,
+    "completionTimeS": 84.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": false,
+   "total": 1.2,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 7,
+    "completedRepetitions": 7,
+    "completed": true,
+    "earlyTermination": false,
+    "targetAccuracy": 0.0,
+    "movementQuality": 0.2,
+    "completionTimeS": 84.0
+   },
+   "outcome": "SESSION_COMPLETED",
+   "difficultyChanged": true,
+   "total": 0.95,
+   "missing": []
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 1,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": 0.0,
+    "movementQuality": null,
+    "completionTimeS": 8.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "difficultyChanged": false,
+   "total": -5.3,
+   "missing": [
+    "movement_quality"
+   ]
+  },
+  {
+   "observation": {
+    "requiredRepetitions": 5,
+    "completedRepetitions": 1,
+    "completed": false,
+    "earlyTermination": true,
+    "targetAccuracy": 0.0,
+    "movementQuality": null,
+    "completionTimeS": 8.0
+   },
+   "outcome": "PATIENT_QUIT",
+   "difficultyChanged": true,
+   "total": -5.55,
    "missing": [
     "movement_quality"
    ]

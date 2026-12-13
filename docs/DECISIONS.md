@@ -657,3 +657,44 @@ decision-log IDs.
 - **Limitations:** the spec also asks that effortless movement score low; compensation does not measure
   effort. The simulator's quality proxy (exp(-strain)) and this measurement are different quantities on
   the same scale; the prior was not retrained.
+
+### D-050: Spec-aligned reward for the web agent (optimal challenge + change cost)
+- **Status:** Proposed (project owner and Claude, 2026-12-08). Awaiting the partner's and the advisor's review.
+- **Context:** the multi-seed evaluation (`docs/WEB_AGENT_EVALUATION.md`) showed the agent often made the
+  exercise easier after very successful sets and rarely kept the difficulty (oscillation). The spec
+  (4.4.3) asks that accuracy be rewarded as optimal challenge (high when accurate but effortful, near
+  zero when too easy, negative when too hard), and (4.4.4) that the difficulty be kept when it fits.
+- **Decision (proposal):** two opt-in options in `backend/reward/set_reward.py`, defaults unchanged:
+  `ChallengeShapingConfig.floor` / `ramp_high` (the challenge score may go negative below the band and
+  falls faster above it) and `RewardConfig.change_cost` with `reward_for_step(..., difficulty_changed=)`.
+  The web agent's reward ("spec" in `scripts/pretrain_web_agent.py`): accuracy weight 0, challenge band
+  0.6–0.9 with score 1 at 0.6 → 0 at 0.3 → −1 at 0.0 and 1 at 0.9 → 0 at 1.0, change cost 0.25, other
+  D-034 weights unchanged. All [SIM]; values fixed before the first run with them.
+- **Result alone** (single-session training, 5 seeds): wrong-direction adjustments 0.38 → 0.26, completion
+  unchanged (0.93), appropriate adjustments 0.54 → 0.45 (the agent kept the difficulty more often).
+  The remaining problem was the train/app mismatch fixed by D-051 and D-052.
+
+### D-051: Train and evaluate the web agent on courses of sessions
+- **Status:** Proposed (project owner and Claude, 2026-12-08).
+- **Context:** in the web app each session starts at the level the previous one ended at (saved per
+  arm), but pre-training restarted every session at the initial level, so the agent could not learn
+  to move a patient towards a hard level over several sessions.
+- **Decision (proposal):** a simulated patient does a course of 20 sessions [SIM], each starting at the
+  previous session's final level; then a new patient starts at the initial level. Used for pre-training
+  and for the evaluation of every policy (300 sessions per profile = 15 patients × 20 sessions).
+- **Result alone** (with D-050, sessions still terminal): completion 0.92, the same as the rule baseline,
+  wrong direction 0.21; the rule baseline now separated profiles much more (D 0.13 limited vs 0.98 advanced).
+
+### D-052: A completed session is not terminal for learning (web agent)
+- **Status:** Proposed (project owner and Claude, 2026-12-13). Changes D-023's terminal semantics for the
+  web agent only; `run_episode_model_b(..., continue_across_sessions=False)` keeps D-023.
+- **Context:** with D-051 the next session continues from this one's level, but the last step of a
+  completed session was terminal, so the agent got no value for leaving the patient at a good level.
+- **Decision (proposal):** the last learning step of a completed session bootstraps (truncated) from
+  the state after the last set, with that state's mask; quitting stays terminal with the quit penalty.
+  Applied in pre-training and in the app's online learning (`docs/js/learner.js`).
+- **Result** (D-050 + D-051 + D-052, 5 seeds; `docs/WEB_AGENT_EVALUATION.md`): completion 0.96 (rule
+  baseline 0.92), fatigue_sensitive 0.79 (rule 0.69), wrong-direction adjustments 0.06, appropriate
+  adjustments 0.57 (rule 0.86; spec target 0.9 not met). The shipped prior (seed 2026, fixed in advance)
+  completes 0.99–1.00 on every profile except fatigue_sensitive (0.95). Seed variance stays large
+  (appropriate 0.10–0.80); single-seed numbers must not be reported alone.

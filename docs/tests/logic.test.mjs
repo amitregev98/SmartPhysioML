@@ -236,9 +236,9 @@ test("saved state in an old format or missing → the starting state", () => {
 // --- Reward, Model B and Dyna-Q: comparison with Python (golden) ---
 const close = (a, b, eps = 1e-12) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 
-test("Reward: 21 cases — identical to backend/reward/set_reward.py", () => {
+test("Reward: every golden case — identical to backend/reward/set_reward.py", () => {
   for (const c of golden.reward) {
-    const r = rewardForStep(c.observation, c.outcome);
+    const r = rewardForStep(c.observation, c.outcome, undefined, { difficultyChanged: c.difficultyChanged });
     close(r.total, c.total);
     assert.deepEqual(r.missing, c.missing);
   }
@@ -289,7 +289,7 @@ test("Dyna-Q: never picks an action the mask forbids", () => {
 const prior = JSON.parse(readFileSync(new URL("../js/model/dyna_q_prior.json", import.meta.url), "utf8"));
 const obsFull = (d, hits) => observationOf({ difficulty: d, done: repsOf(d), hits, totalTimeMs: repsOf(d) * 3000 });
 
-test("full session: 4 decisions, 4 learning steps, the last one terminal", () => {
+test("full session: 4 decisions, 4 learning steps; the last one continues into the next session (D-052)", () => {
   const agent = makeAgent(null, prior, () => 0.5);
   const s = new SessionLearner(agent, INITIAL_STATE, 5, 0);
   let d = { ...INITIAL_STATE };
@@ -301,6 +301,11 @@ test("full session: 4 decisions, 4 learning steps, the last one terminal", () =>
   assert.equal(decisions.length, 4);
   assert.equal(agent.realSteps, 4);
   assert.equal(s.log.at(-1).outcome, "SESSION_COMPLETED");
+  const lastPair = agent.observedPairs.find(([st, a]) => st === s.log.at(-1).stateIndex && a === ACTIONS.findIndex((x) => x.name === s.log.at(-1).executed));
+  const stored = agent.model.get(lastPair[0] * 1000 + lastPair[1]);
+  assert.equal(stored.terminal, false);
+  assert.equal(stored.truncated, true);
+  assert.ok(stored.mask2 && stored.mask2.length === 7);
   assert.ok(agent.planningUpdates >= 4 * 100);
 });
 

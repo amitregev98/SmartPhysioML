@@ -120,16 +120,18 @@ export const MODEL_A = Object.freeze({
     "initialQ": 0.0,
     "planningSteps": 100,
     "modelKind": "last_observation",
-    "onlineEpsilon": 0.05
+    "onlineEpsilon": 0.05,
+    "continueAcrossSessions": true
   },
   "reward": {
-    "name": "challenge",
-    "accuracyWeight": 1.0,
+    "name": "spec",
+    "accuracyWeight": 0.0,
     "movementQualityWeight": 1.0,
     "timeWeight": 1.0,
     "completionWeight": 1.0,
     "sessionCompletionBonus": 1.0,
     "quitPenalty": 5.0,
+    "changeCost": 0.25,
     "timeScore": {
       "fullScoreSecondsPerRep": 4.0,
       "zeroScoreSecondsPerRep": 12.0
@@ -138,7 +140,9 @@ export const MODEL_A = Object.freeze({
       "weight": 1.0,
       "bandLow": 0.6,
       "bandHigh": 0.9,
-      "ramp": 0.3
+      "ramp": 0.3,
+      "floor": -1.0,
+      "rampHigh": 0.1
     }
   }
 });

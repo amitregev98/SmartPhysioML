@@ -13,7 +13,9 @@
 //   Set 1 is played at the starting level, with no decision.
 //   After set t (t = 1..N−1): the agent proposes an action → safety gate → level of set t+1.
 //   The result of set t+1 gives both this decision's reward and the next p → learning.
-//   After the last set: learning (SESSION_COMPLETED, terminal), no decision.
+//   After the last set: learning (SESSION_COMPLETED), no decision. The next session starts at the level
+//   this one ended at, so learning bootstraps from the state after the last set (D-052) instead of
+//   treating the session end as terminal.
 //   Quitting midway: learning with PATIENT_QUIT (terminal, quit penalty).
 // =====================================================================
 
@@ -104,12 +106,13 @@ export class SessionLearner {
 
   _learnPending(obs, outcome) {
     const p = this.pending;
-    const reward = rewardForStep(obs, outcome);
-    const terminal = outcome === OUTCOME.SESSION_COMPLETED || outcome === OUTCOME.PATIENT_QUIT;
+    const reward = rewardForStep(obs, outcome, undefined, { difficultyChanged: p.action !== KEEP.index });
+    const continues = outcome === OUTCOME.SESSION_COMPLETED && LEARN.continueAcrossSessions; // D-052
+    const terminal = (outcome === OUTCOME.SESSION_COMPLETED || outcome === OUTCOME.PATIENT_QUIT) && !continues;
     const nextLevel = performanceLevel(obs.targetAccuracy);
     const nextIndex = stateIndexB(p.nextDifficulty, nextLevel);
     const nextMask = terminal ? null : permittedMask(p.nextDifficulty, obs.targetAccuracy);
-    this.agent.learn(p.stateIndex, p.action, reward.total, nextIndex, nextMask, { terminal, truncated: false });
+    this.agent.learn(p.stateIndex, p.action, reward.total, nextIndex, nextMask, { terminal, truncated: continues });
     Object.assign(this.log[this.log.length - 1], { reward: reward.total, rewardParts: reward, outcome, nextStateIndex: nextIndex });
     this.pending = null;
   }

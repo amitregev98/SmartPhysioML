@@ -128,6 +128,7 @@ def build_model() -> dict[str, object]:
             "planningSteps": pretrain.PLANNING_STEPS,
             "modelKind": ModelKind.LAST_OBSERVATION.value,
             "onlineEpsilon": ONLINE_EPSILON,
+            "continueAcrossSessions": pretrain.CONTINUE_ACROSS_SESSIONS,  # D-052
         },
         "reward": {
             "name": pretrain.REWARD,
@@ -137,6 +138,7 @@ def build_model() -> dict[str, object]:
             "completionWeight": reward.completion_weight,
             "sessionCompletionBonus": reward.session_completion_bonus,
             "quitPenalty": reward.quit_penalty,
+            "changeCost": reward.change_cost,  # D-050
             "timeScore": {
                 "fullScoreSecondsPerRep": reward.time_score.full_score_seconds_per_rep,
                 "zeroScoreSecondsPerRep": reward.time_score.zero_score_seconds_per_rep,
@@ -148,6 +150,8 @@ def build_model() -> dict[str, object]:
                 "bandLow": reward.challenge.band_low,
                 "bandHigh": reward.challenge.band_high,
                 "ramp": reward.challenge.ramp,
+                "floor": reward.challenge.floor,  # D-050
+                "rampHigh": reward.challenge.ramp_high,
             },
         },
     }
@@ -221,6 +225,8 @@ def _golden_reward() -> list[dict[str, object]]:
         (5, 5, 0.0, None, 60.0, False), (3, 3, 0.6667, 0.9, 13.5, False), (7, 7, 0.857, None, 70.0, False),
         (10, 10, 0.95, 0.5, 120.0, False), (5, 2, 0.5, None, 9.0, True), (5, 0, None, None, 0.0, True),
         (7, 3, 1.0, None, 8.0, True), (5, 5, 0.7, None, 20.0, False), (5, 5, 0.9, None, 100.0, False),
+        (10, 10, 0.1, 0.3, 90.0, False), (3, 3, 0.3333, None, 30.0, False), (5, 5, 0.95, 1.0, 12.0, False),
+        (7, 7, 0.0, 0.2, 84.0, False), (5, 1, 0.0, None, 8.0, True),
     ]
     for required, done, accuracy, quality, seconds, early in grid:
         observation = SimpleNamespace(
@@ -229,17 +235,19 @@ def _golden_reward() -> list[dict[str, object]]:
         )
         outcomes = (RewardOutcome.PATIENT_QUIT,) if early else (RewardOutcome.CONTINUE, RewardOutcome.SESSION_COMPLETED)
         for outcome in outcomes:
-            result = reward_for_step(observation, outcome, reward)
-            cases.append({
-                "observation": {
-                    "requiredRepetitions": required, "completedRepetitions": done, "completed": done == required,
-                    "earlyTermination": early, "targetAccuracy": accuracy, "movementQuality": quality,
-                    "completionTimeS": seconds,
-                },
-                "outcome": outcome.name,
-                "total": result.total,
-                "missing": list(result.missing),
-            })
+            for changed in (False, True):
+                result = reward_for_step(observation, outcome, reward, difficulty_changed=changed)
+                cases.append({
+                    "observation": {
+                        "requiredRepetitions": required, "completedRepetitions": done, "completed": done == required,
+                        "earlyTermination": early, "targetAccuracy": accuracy, "movementQuality": quality,
+                        "completionTimeS": seconds,
+                    },
+                    "outcome": outcome.name,
+                    "difficultyChanged": changed,
+                    "total": result.total,
+                    "missing": list(result.missing),
+                })
     return cases
 
 
