@@ -258,6 +258,7 @@ function renderHome() {
     return `<button class="arm-card${s === state.side ? " on" : ""}" data-arm="${s}" role="radio" aria-checked="${s === state.side}">
       <span class="top"><b>${SIDE_NAME[s]}</b><span class="radio"></span></span>
       <span class="lvl">Level ${levelOf(diffOf(u, s))}</span>
+      <span class="lvl-detail">${angleDeg(diffOf(u, s))}° · ±${toleranceDeg(diffOf(u, s))}° · ${repsOf(diffOf(u, s))} reps</span>
       <span class="last${last === "Trained today" ? " done" : ""}">${last}</span></button>`;
   }).join("");
   $("arm-cards").querySelectorAll("[data-arm]").forEach((b) => b.addEventListener("click", () => {

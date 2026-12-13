@@ -433,3 +433,4 @@ button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .measure-panel .btn.primary { background: var(--teal); }
 .m-foot .link-light, .m-detect { white-space: nowrap; }
 .m-foot span:first-child { flex: 1; }
+.arm-card .lvl-detail { font-size: 12px; color: var(--muted); font-weight: 500; }
