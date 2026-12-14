@@ -21,7 +21,7 @@ import { shoulderElevation, PointSmoother, dist, hourToElevation } from "./geome
 import { drawMirroredVideo, drawArm, drawClock } from "./draw.js";
 import { Calibration, ClockExercise, PHASE } from "./exercise.js";
 const MISS_TIME_MS = new ClockExercise("right").timeoutMs; // a missed repetition counts as the maximum time
-import { ANGLE, ZONE, REPS, angleDeg, toleranceDeg, repsOf, levelOf, LEVEL_MAX, zoneRadiusFraction, targetHour, normalizeState, SETS_PER_SESSION } from "./difficulty.js";
+import { ANGLE, ZONE, REPS, angleDeg, toleranceDeg, repsOf, levelOf, LEVEL_MAX, zoneRadiusFraction, hourForAngle, repetitionAngles, normalizeState, SETS_PER_SESSION } from "./difficulty.js";
 import { decide } from "./adapt.js";
 import { loadPrior, makeAgent, SessionLearner, observationOf } from "./learner.js";
 import * as data from "./data.js";
@@ -258,7 +258,7 @@ function renderHome() {
     return `<button class="arm-card${s === state.side ? " on" : ""}" data-arm="${s}" role="radio" aria-checked="${s === state.side}">
       <span class="top"><b>${SIDE_NAME[s]}</b><span class="radio"></span></span>
       <span class="lvl">Level ${levelOf(diffOf(u, s))}</span>
-      <span class="lvl-detail">${angleDeg(diffOf(u, s))}° · ±${toleranceDeg(diffOf(u, s))}° · ${repsOf(diffOf(u, s))} reps</span>
+      <span class="lvl-detail">up to ${angleDeg(diffOf(u, s))}° · ±${toleranceDeg(diffOf(u, s))}° · ${repsOf(diffOf(u, s))} reps</span>
       <span class="last${last === "Trained today" ? " done" : ""}">${last}</span></button>`;
   }).join("");
   $("arm-cards").querySelectorAll("[data-arm]").forEach((b) => b.addEventListener("click", () => {
@@ -455,9 +455,11 @@ function startCalibration() {
 
 function startSet(now) {
   const d = state.session.difficulty;
+  const repAngles = repetitionAngles(d); // the target angle of each repetition of this set
   state.exercise = new ClockExercise(state.side, {
     zoneFraction: zoneRadiusFraction(d),     // interpretation D1: r_z = 2·sin(τ/2) in arm lengths
-    pickHour: () => targetHour(d, state.side), // Model A: all repetitions in a set use the same target angle
+    // D-062: the level's angle is the hardest target; it alternates with lower angles (repetitionAngles)
+    pickHour: (prev, done) => hourForAngle(repAngles[Math.min(done, repAngles.length - 1)], state.side),
   });
   state.setStats = { target: repsOf(d), done: 0, hits: 0, times: [], maxAngle: 0, totalMs: 0, qualities: [] };
   state.mode = "exercise";
@@ -697,7 +699,7 @@ function showRest(result, before, decision) {
   const row = (label, a, b) =>
     `<div class="adapt-row"><div>${label}</div><div class="val">${a !== b ? `<s>${a}</s> → ${b}` : b}</div><span class="badge"></span></div>`;
   $("adapt-rows").innerHTML =
-    row("Target angle", angleDeg(before) + "°", angleDeg(after) + "°") +
+    row("Highest target", angleDeg(before) + "°", angleDeg(after) + "°") +
     row("Target zone", "±" + toleranceDeg(before) + "°", "±" + toleranceDeg(after) + "°") +
     row("Repetitions", repsOf(before), repsOf(after));
   setBadges(decision.executed);
@@ -779,7 +781,7 @@ async function finishSession({ quit = false } = {}) {
       overridden: d.overridden, reason: d.reason, next: d.next,
       ...(d.performance ? {
         performance: d.performance, explored: d.explored, stateIndex: d.stateIndex,
-        guardActive: d.guardActive, highGuardActive: d.highGuardActive,
+        guardActive: d.guardActive, highGuardActive: d.highGuardActive, progression: !!d.progression,
       } : {}),
     })),
     ...(ses.learner ? { learning: ses.learner.log } : {}),
@@ -822,7 +824,7 @@ async function finishSession({ quit = false } = {}) {
     return `<div class="bar"><b>${Math.round(s.successRate * 100)}%</b><i class="${s.successRate >= 0.9 ? "low" : ""}" style="height:${h}px"></i><span>Set ${i + 1}</span></div>`;
   }).join("");
   const lastDecision = ses.decisions[ses.decisions.length - 1];
-  $("sum-next").textContent = `Next ${ses.side} arm session starts at a ${angleDeg(ses.difficulty)}° target, ±${toleranceDeg(ses.difficulty)}° zone and ${repsOf(ses.difficulty)} reps per set. ${lastDecision ? lastDecision.reason : ""}`;
+  $("sum-next").textContent = `Next ${ses.side} arm session starts with targets up to ${angleDeg(ses.difficulty)}°, ±${toleranceDeg(ses.difficulty)}° zone and ${repsOf(ses.difficulty)} reps per set. ${lastDecision ? lastDecision.reason : ""}`;
   state.progArm = ses.side;
   show("summary");
   say("Session complete. Well done.");
@@ -1030,7 +1032,7 @@ function renderPatientDetail() {
     <div><div class="card-title">Current level</div><div class="muted tiny">${SIDE_NAME[state.pdArm]} · set by the adaptation agent</div></div>
     <div class="level-row"><div class="level-num">${lvl}<small> / ${LEVEL_MAX}</small></div>
       <div class="level-bars" style="grid-template-columns: repeat(${LEVEL_MAX}, 1fr)">${Array.from({ length: LEVEL_MAX }, (_, i) => `<i class="${i < lvl ? "on" : ""}"></i>`).join("")}</div></div>
-    <div class="params"><div><div class="k">Target angle</div><div class="v">${angleDeg(d)}°</div></div>
+    <div class="params"><div><div class="k">Highest target</div><div class="v">${angleDeg(d)}°</div></div>
       <div><div class="k">Target zone</div><div class="v">±${toleranceDeg(d)}°</div></div>
       <div><div class="k">Reps per set</div><div class="v">${repsOf(d)}</div></div></div>`;
   const armSessions = p.sessions.filter((s) => s.side === state.pdArm);

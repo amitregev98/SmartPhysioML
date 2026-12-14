@@ -26,12 +26,17 @@ class SafetyContext:
 
     completed_sets: int  # sets completed in the current session, at least 1 at a decision
     last_target_accuracy: float | None = None
+    # D-063: consecutive sets of this session, ending with the last one, at or above the high
+    # accuracy threshold (0 = the last set was not a very good one).
+    high_streak: int = 0
 
     def __post_init__(self) -> None:
         if not isinstance(self.completed_sets, int) or isinstance(self.completed_sets, bool):
             raise TypeError(f"completed_sets must be an int, got {self.completed_sets!r}")
         if self.completed_sets < 1:
             raise ValueError(f"completed_sets must be >= 1, got {self.completed_sets}")
+        if not isinstance(self.high_streak, int) or isinstance(self.high_streak, bool) or self.high_streak < 0:
+            raise ValueError(f"high_streak must be an int >= 0, got {self.high_streak!r}")
         accuracy = self.last_target_accuracy
         if accuracy is not None:
             if not isinstance(accuracy, (int, float)) or isinstance(accuracy, bool):

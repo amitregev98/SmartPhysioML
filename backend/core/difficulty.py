@@ -104,6 +104,9 @@ class ExerciseSettings:
     target_angle_deg: float
     target_zone_tolerance_deg: float
     required_repetitions: int
+    # D-062 (Proposed): the target angle of each repetition, or None for "every repetition at
+    # target_angle_deg" (the original behaviour). See `repetition_target_angles`.
+    repetition_angles_deg: tuple[float, ...] | None = None
 
     def __post_init__(self) -> None:
         if not _is_finite_positive_real(self.target_angle_deg):
@@ -118,6 +121,21 @@ class ExerciseSettings:
             raise ValueError(f"required_repetitions must be >= 1: {self.required_repetitions}")
         object.__setattr__(self, "target_angle_deg", float(self.target_angle_deg))
         object.__setattr__(self, "target_zone_tolerance_deg", float(self.target_zone_tolerance_deg))
+        if self.repetition_angles_deg is not None:
+            angles = _as_tuple("repetition_angles_deg", self.repetition_angles_deg)
+            if len(angles) != self.required_repetitions:
+                raise ValueError(
+                    f"repetition_angles_deg needs {self.required_repetitions} angles, got {len(angles)}"
+                )
+            if not all(_is_finite_positive_real(a) for a in angles):
+                raise ValueError(f"repetition_angles_deg must be finite and > 0: {angles!r}")
+            object.__setattr__(self, "repetition_angles_deg", tuple(float(a) for a in angles))
+
+    def angle_of_repetition(self, k: int) -> float:
+        """Target angle of repetition k (0-based)."""
+        if self.repetition_angles_deg is None:
+            return self.target_angle_deg
+        return self.repetition_angles_deg[k]
 
 
 def _as_tuple(name: str, values: Iterable[_T]) -> tuple[_T, ...]:
@@ -148,8 +166,14 @@ class DifficultyConfig:
     target_angles_deg: tuple[float, ...]
     target_zone_tolerances_deg: tuple[float, ...]
     repetition_counts: tuple[int, ...]
+    # D-062 (Proposed): a set mixes targets — the level's angle is the hardest target of the set and
+    # alternates with the lower angles (`repetition_target_angles`). False = every repetition at the
+    # level's angle (D-046), the default.
+    mixed_targets: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.mixed_targets, bool):
+            raise TypeError(f"mixed_targets must be a bool, got {self.mixed_targets!r}")
         angles = _as_tuple("target_angles_deg", self.target_angles_deg)
         tolerances = _as_tuple("target_zone_tolerances_deg", self.target_zone_tolerances_deg)
         repetitions = _as_tuple("repetition_counts", self.repetition_counts)
@@ -220,11 +244,43 @@ class DifficultyConfig:
     def settings_for(self, state: DifficultyState) -> ExerciseSettings:
         """Return the physical exercise settings of a valid state."""
         self.validate_state(state)
+        repetitions = self.repetition_counts[state.repetitions_level]
         return ExerciseSettings(
             target_angle_deg=self.target_angles_deg[state.target_angle_level],
             target_zone_tolerance_deg=self.target_zone_tolerances_deg[state.target_zone_level],
-            required_repetitions=self.repetition_counts[state.repetitions_level],
+            required_repetitions=repetitions,
+            repetition_angles_deg=(
+                repetition_target_angles(self.target_angles_deg, state.target_angle_level, repetitions)
+                if self.mixed_targets
+                else None
+            ),
         )
+
+
+def repetition_target_angles(
+    angles_deg: tuple[float, ...], angle_level: int, repetitions: int
+) -> tuple[float, ...]:
+    """The target angle of every repetition of a set with mixed targets (D-062).
+
+    Odd repetitions (1st, 3rd, ...) go to the level's angle, the hardest target of the set. Even
+    repetitions cycle through the lower angles from the highest down: at 120° with five repetitions
+    120°, 90°, 120°, 60°, 120°. At the lowest level every repetition uses that angle. The level's
+    angle is used in ceil(repetitions / 2) repetitions, and no repetition is harder than the level.
+    """
+    if not 0 <= angle_level < len(angles_deg):
+        raise ValueError(f"angle_level must be in 0..{len(angles_deg) - 1}, got {angle_level}")
+    if repetitions < 1:
+        raise ValueError(f"repetitions must be >= 1, got {repetitions}")
+    top = angles_deg[angle_level]
+    lower = list(reversed(angles_deg[:angle_level]))  # highest lower angle first
+    out, j = [], 0
+    for k in range(repetitions):
+        if k % 2 == 0 or not lower:
+            out.append(top)
+        else:
+            out.append(lower[j % len(lower)])
+            j += 1
+    return tuple(out)
 
 
 def simulation_example_config() -> DifficultyConfig:

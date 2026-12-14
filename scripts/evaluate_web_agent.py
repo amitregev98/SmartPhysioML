@@ -3,9 +3,9 @@
 For each training seed, pre-trains Model B Dyna-Q (as `pretrain_web_agent.py` does) and the
 Model A Dyna-Q, then evaluates frozen greedy policies on new simulated patients:
 
-  dyna_q_model_b_ensemble  the web app's agent (D-053): the mean Q-table of the seeds' Model B agents,
-                   with the run-time low-accuracy guard (D-047, D-048); one table, so no seed range
-  dyna_q_model_b   a single-seed Model B agent with the guard (shows the seed variance)
+  dyna_q_model_b_ensemble  the web app's agent (D-056): the mean Q-table of the seeds' Model B agents,
+                   with the run-time guards (D-048, D-055) and the progression rule (D-063); one table
+  dyna_q_model_b   a single-seed Model B agent with the same rules (shows the seed variance)
   dyna_q_model_a   Model A Dyna-Q (same training settings)
   rule_baseline    the rule-based baseline (D-041)
   fixed_start      no adaptation
@@ -108,7 +108,9 @@ def _evaluate(pw, name: str, agent_b, policies: dict) -> dict[str, dict[str, flo
                 state = config.initial_state
             session = replace(config, initial_state=state)
             if name.startswith("dyna_q_model_b"):
-                log, _ = run_episode_model_b(agent_b, patient, guarded_gate, session, performance, k, learn=False)
+                log, _ = run_episode_model_b(
+                    agent_b, patient, guarded_gate, session, performance, k, learn=False, progression=pw.PROGRESSION
+                )
             else:
                 log = run_policy_episode(policies[name], patient, plain_gate, session, k, space=space_a)
             state = pw.final_state(log, state)

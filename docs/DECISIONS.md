@@ -811,3 +811,41 @@ decision-log IDs.
 - **Interpretations (TBD):** metric I counts a participant × lighting scenario as tracked at a mean
   detection rate of at least 90 %; metric III uses the per-frame processing time, a lower bound of the
   movement-to-feedback delay.
+
+### D-062: Mixed targets within a set
+- **Status:** Proposed (project owner and Claude, 2026-12-14). Changes the meaning of the target-angle
+  dimension of D-046 for the web agent; the backend default is unchanged.
+- **Context:** in D-046 every repetition of a set used the level's angle, which under interpretation D1
+  is one clock number, so a whole set (and often a whole session) asked for the same number. The
+  owner, testing the app, asked for a mix, as in the clinical Clock Exercise.
+- **Decision (proposal):** the level's angle is the hardest target of a set. Odd repetitions go to it,
+  even repetitions cycle through the lower angles from the highest down (120° with five repetitions:
+  120°, 90°, 120°, 60°, 120°); at the lowest level every repetition uses it. No repetition is harder
+  than the level, and the level's angle appears in at least half of them.
+  `repetition_target_angles` and `DifficultyConfig(mixed_targets=True)` in `backend/core/difficulty.py`;
+  the simulator uses each repetition's angle (`ExerciseSettings.angle_of_repetition`); the app uses the
+  same rule (`repetitionAngles` in `docs/js/difficulty.js`, golden-tested). The screens show
+  "up to X°". The agent was retrained with mixed targets (five seeds, D-056).
+- **Result** (ensemble with both guards): evaluation seed 77 — completion 1.00, wrong direction 0.00,
+  appropriate 0.65 (single targets 0.68), difficulty limited 0.35 and advanced 0.60 (single targets
+  0.38 and 0.44). Fresh patients (seed 2027) — completion 0.99, fatigue_sensitive 0.92 (0.99),
+  appropriate 0.56 (0.69), wrong direction 0.00, difficulty 0.36 and 0.60. Clearer personalisation and
+  realistic sets, at the cost of a lower metric-IV score.
+
+### D-063: Progression rule in the decision layer
+- **Status:** Proposed (project owner and Claude, 2026-12-14).
+- **Context:** after very good sets the agent often kept the level instead of making it harder (most
+  metric-IV misses), and in demo mode an advanced demo patient stayed at an easy level through three
+  sessions. A safety constraint cannot require a harder action: every constraint must permit KEEP, the
+  gate's fallback (`SafetyConfigurationError`), and forcing difficulty is not a safety concern anyway.
+- **Decision (proposal):** a rule of the agent's decision layer, `backend/rl/progression.py`: after two
+  consecutive sets in a session at or above the high accuracy threshold (0.9, [SIM]), the agent chooses
+  and bootstraps only among the permitted harder actions; if none is permitted (hardest level), its
+  choice is unchanged. The gate is untouched and still has the final say. `SafetyContext` carries the
+  streak (`high_streak`); `run_episode_model_b(..., progression=True)`; the app's `choiceMask` in
+  `docs/js/learner.js` (golden-tested on 300 cases). Applied at run time, not in training. The
+  physiotherapist's view tags these decisions "Progression rule".
+- **Result** (the D-062 prior, no retraining; evaluation seeds 77 / 2027): appropriate adjustments
+  0.65 → 0.81 / 0.56 → 0.78, difficulty for advanced patients 0.60 → 0.85 / 0.88 while limited patients
+  stay at 0.35 / 0.36, completion 1.00 / 0.99 unchanged, fatigue_sensitive 1.00 → 0.98 / 0.92 → 0.93,
+  wrong direction 0.00.
