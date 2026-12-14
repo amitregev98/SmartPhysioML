@@ -81,7 +81,7 @@ export function runDemo(prior, profileKey, { sessions = 3, seed = 1 } = {}) {
       events.push({
         session, set, difficulty: played, d: difficultyIndex(played), hits: r.hits, reps: r.reps,
         accuracy: r.hits / r.reps, decision,
-        label: `${angleDeg(played)}° · ±${toleranceDeg(played)}° · ${repsOf(played)} reps`,
+        label: `up to ${angleDeg(played)}° · ±${toleranceDeg(played)}° · ${repsOf(played)} reps`,
       });
     }
   }

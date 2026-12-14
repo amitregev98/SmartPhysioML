@@ -28,6 +28,7 @@ from types import SimpleNamespace  # noqa: E402
 from backend.core.transitions import apply_action, valid_actions  # noqa: E402
 from backend.rl.spaces import StateSpace, action_index, action_mask  # noqa: E402
 from backend.safety.constraints import SafetyContext  # noqa: E402
+from backend.core.difficulty import repetition_target_angles  # noqa: E402
 from backend.core.performance import (  # noqa: E402
     PerformanceLevel,
     performance_level,
@@ -36,6 +37,7 @@ from backend.core.performance import (  # noqa: E402
 from backend.reward.set_reward import RewardOutcome, reward_for_step  # noqa: E402
 from backend.rl.dyna_q import DynaQAgent, DynaQConfig, ModelKind  # noqa: E402
 from backend.rl.model_b import ModelBStateSpace  # noqa: E402
+from backend.rl.progression import MIN_HIGH_STREAK, progression_mask  # noqa: E402
 from backend.rl.q_learning import EpsilonSchedule, QLearningConfig, spec_example_config  # noqa: E402
 from backend.training.baselines import RuleBasedPolicy, simulation_example_rule_config  # noqa: E402
 from experiments.train_agent import DEFAULT_SETS_PER_SESSION, INITIAL_LEVELS  # noqa: E402
@@ -105,6 +107,7 @@ def build_model() -> dict[str, object]:
         "actions": actions,
         "initialLevels": {d.value: level for d, level in zip(DIMENSIONS, INITIAL_LEVELS)},
         "setsPerSession": DEFAULT_SETS_PER_SESSION,
+        "mixedTargets": pretrain.MIXED_TARGETS,  # D-062
         "ruleBaseline": {
             "accuracyUp": rule.accuracy_up,
             "accuracyDown": rule.accuracy_down,
@@ -131,6 +134,8 @@ def build_model() -> dict[str, object]:
             "modelKind": ModelKind.LAST_OBSERVATION.value,
             "onlineEpsilon": ONLINE_EPSILON,
             "continueAcrossSessions": pretrain.CONTINUE_ACROSS_SESSIONS,  # D-052
+            # D-063: after this many consecutive very good sets the agent chooses only harder actions
+            "progressionMinHighStreak": MIN_HIGH_STREAK if pretrain.PROGRESSION else None,
         },
         "reward": {
             "name": pretrain.REWARD,
@@ -195,7 +200,32 @@ def build_golden() -> dict[str, object]:
         "modelB": _golden_model_b(config),
         "learning": _golden_learning(),
         "guard": _golden_guard(config),
+        "progression": _golden_progression(config),
+        "repetitionAngles": [
+            {"angleLevel": level, "repetitions": reps,
+             "angles": list(repetition_target_angles(config.target_angles_deg, level, reps))}
+            for level in range(len(config.target_angles_deg)) for reps in config.repetition_counts
+        ],
     }
+
+
+def _golden_progression(config) -> list[dict[str, object]]:
+    """The agent's choice set after the guards and the progression rule (D-063), from Python."""
+    pretrain = _pretrain_module()
+    gate = pretrain.make_gate(config, guard=True)
+    space = StateSpace(config)
+    cases = []
+    for index in range(space.size):
+        state = space.state_at(index)
+        for accuracy, streak in ((1.0, 1), (1.0, 2), (0.95, 3), (0.75, 0), (0.3, 0)):
+            context = SafetyContext(completed_sets=2, last_target_accuracy=accuracy, high_streak=streak)
+            mask = progression_mask(action_mask(gate.permitted_actions(state, context)), streak)
+            cases.append({
+                "levels": {d.value: state.level(d) for d in DIMENSIONS},
+                "accuracy": accuracy, "streak": streak,
+                "allowed": [i for i, m in enumerate(mask) if m],
+            })
+    return cases
 
 
 def _golden_guard(config) -> list[dict[str, object]]:

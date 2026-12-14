@@ -10,11 +10,12 @@ import { Calibration, ClockExercise, PHASE, RETURN_TIMEOUT_MS } from "../js/exer
 import { readFileSync, readdirSync } from "node:fs";
 import {
   N_STATES, N_ACTIONS, INITIAL_STATE, ACTIONS, KEEP, stateIndex, validActions, applyAction, actionByName,
-  hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState, repsOf,
+  hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState, repsOf, repetitionAngles,
 } from "../js/difficulty.js";
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
 import { lastTrainedText } from "../js/progress.js";
 import { rewardForStep } from "../js/reward.js";
+import { MODEL_A } from "../js/model/model_a.js";
 import { FrameStats, captureFrom } from "../js/metrics.js";
 import { sessionsCsv, measurementsCsv, fileSlug, SESSION_COLUMNS } from "../js/export.js";
 import { settle } from "../js/settle.js";
@@ -23,7 +24,7 @@ import { runDemo, DEMO_PROFILES, difficultyIndex } from "../js/demo.js";
 import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "../js/positioning.js";
 import { QualityTracker, QUALITY_CONFIG, trunkTiltDeg, shoulderRise, repQuality, setQuality } from "../js/quality.js";
 import { DynaQAgent } from "../js/rl.js";
-import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf, permittedMask } from "../js/learner.js";
+import { performanceLevel, stateIndexB, N_STATES_B, PERFORMANCE_LEVELS, SessionLearner, makeAgent, observationOf, permittedMask, choiceMask } from "../js/learner.js";
 
 let passed = 0;
 const tests = [];
@@ -539,7 +540,7 @@ const sampleSession = (o = {}) => ({
 test("decisions: one row per set, with the decision taken after it", () => {
   const rows = sessionRows(sampleSession());
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].label, "90° · ±10° · 5 reps");
+  assert.equal(rows[0].label, "up to 90° · ±10° · 5 reps");
   assert.equal(rows[0].pct, 100);
   assert.equal(rows[0].quality, 90);
   assert.equal(rows[0].decision.text, "Smaller target zone");
@@ -626,6 +627,63 @@ test("measurements CSV: the error is app minus goniometer", () => {
   const csv = measurementsCsv([{ participant: "P2", time: "t", arm: "left", lighting: "Dim", position: "120°", appAngle: 116.4, goniometer: 120, frames: 80, detectionRate: 1, meanMs: 25 }]);
   assert.ok(csv.split("\r\n")[1].startsWith("P2,t,left,Dim,120°,116.4,120,-3.6,80,1,25"));
   assert.equal(fileSlug("Dana Levi"), "Dana-Levi");
+});
+
+// --- Mixed targets (D-062) ---
+test("mixed targets: the angle of every repetition is identical to Python (all levels and repetition counts)", () => {
+  for (const c of golden.repetitionAngles) {
+    const st = { target_angle_level: c.angleLevel, target_zone_level: 1, repetitions_level: MODEL_A.repetitionCounts.indexOf(c.repetitions) };
+    assert.deepEqual(repetitionAngles(st), c.angles);
+  }
+});
+
+test("mixed targets: the level's angle is the hardest target and appears in at least half the repetitions", () => {
+  for (let a = 0; a < 5; a++) for (let r = 0; r < 4; r++) {
+    const st = { target_angle_level: a, target_zone_level: 1, repetitions_level: r };
+    const angles = repetitionAngles(st), top = angleDeg(st);
+    assert.ok(angles.every((x) => x <= top));
+    assert.ok(angles.filter((x) => x === top).length >= Math.ceil(angles.length / 2));
+    if (a > 0) assert.ok(new Set(angles).size > 1, "a mix when lower angles exist");
+  }
+});
+
+test("mixed targets: the exercise asks each repetition's own target, in order", () => {
+  const st = { target_angle_level: 3, target_zone_level: 1, repetitions_level: 1 }; // up to 120°, 5 reps
+  const angles = repetitionAngles(st);
+  const ex = new ClockExercise("right", { pickHour: (prev, done) => hourForAngle(angles[Math.min(done, angles.length - 1)], "right") });
+  const hours = [];
+  for (let k = 0; k < angles.length; k++) { ex.start(k * 1000); hours.push(ex.hour); ex.reps.push({}); }
+  assert.deepEqual(hours, [2, 3, 2, 4, 2]); // 120°, 90°, 120°, 60°, 120° on the right side
+});
+
+// --- Progression rule (D-063) ---
+test("progression: the agent's choice set is identical to Python (300 cases)", () => {
+  for (const c of golden.progression) {
+    const m = choiceMask(c.levels, c.accuracy, c.streak);
+    assert.deepEqual(m.flatMap((x, i) => (x ? [i] : [])), c.allowed, JSON.stringify(c));
+  }
+});
+
+test("progression: after two very good sets in a row the next set is harder; one good set is not enough", () => {
+  const agent = makeAgent(null, prior, () => 0.5);
+  const s = new SessionLearner(agent, INITIAL_STATE, 5, 0);
+  let d = { ...INITIAL_STATE };
+  const first = s.afterSet(obsFull(d, repsOf(d)));       // streak 1
+  assert.equal(first.progression, false);
+  d = first.next;
+  const second = s.afterSet(obsFull(d, repsOf(d)));      // streak 2 → must be harder
+  assert.equal(second.progression || second.executed.difficultyDirection > 0, true);
+  assert.ok(second.executed.difficultyDirection > 0);
+  d = second.next;
+  const third = s.afterSet(obsFull(d, Math.floor(repsOf(d) * 0.7))); // a medium set resets the streak
+  assert.equal(s.highStreak, 0);
+  assert.equal(third.progression, false);
+});
+
+test("progression: at the hardest level KEEP stays possible (the safety fallback)", () => {
+  const top = { target_angle_level: 4, target_zone_level: 0, repetitions_level: 3 };
+  const m = choiceMask(top, 1, 5);
+  assert.ok(m[KEEP.index]);
 });
 
 test("physiotherapist code: normalisation", () => {

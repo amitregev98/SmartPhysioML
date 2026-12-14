@@ -87,6 +87,7 @@ export const MODEL_A = Object.freeze({
     "repetitions_level": 1
   },
   "setsPerSession": 5,
+  "mixedTargets": true,
   "ruleBaseline": {
     "accuracyUp": 0.9,
     "accuracyDown": 0.6,
@@ -122,7 +123,8 @@ export const MODEL_A = Object.freeze({
     "planningSteps": 100,
     "modelKind": "last_observation",
     "onlineEpsilon": 0.05,
-    "continueAcrossSessions": true
+    "continueAcrossSessions": true,
+    "progressionMinHighStreak": 2
   },
   "reward": {
     "name": "spec",

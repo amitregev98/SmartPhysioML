@@ -47,6 +47,19 @@ export const repsOf = (s) => MODEL_A.repetitionCounts[s[REPS]];
  */
 export const zoneRadiusFraction = (s) => 2 * Math.sin((toleranceDeg(s) * Math.PI) / 360);
 
+/**
+ * Target angle of every repetition of a set (D-062, like repetition_target_angles in Python).
+ * With mixed targets the level's angle is the hardest target: odd repetitions go to it, even ones
+ * cycle through the lower angles from the highest down (120°: 120, 90, 120, 60, 120).
+ */
+export function repetitionAngles(state) {
+  const angles = MODEL_A.targetAnglesDeg, top = angles[state[ANGLE]], n = repsOf(state);
+  if (!MODEL_A.mixedTargets) return Array(n).fill(top);
+  const lower = angles.slice(0, state[ANGLE]).reverse();
+  let j = 0;
+  return Array.from({ length: n }, (_, k) => (k % 2 === 0 || !lower.length ? top : lower[j++ % lower.length]));
+}
+
 /** User-facing "level" = the angle level (1..5). */
 export const levelOf = (s) => s[ANGLE] + 1;
 export const LEVEL_MAX = LEVEL_COUNTS[ANGLE];
