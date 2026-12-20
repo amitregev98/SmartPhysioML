@@ -97,7 +97,8 @@ export class ClockExercise {
    * @param opts.restAngle below this angle the arm counts as "down"
    * @param opts.timeoutMs time without reaching after which the repetition counts as a miss
    * @param opts.returnTimeoutMs safety net: time after which the next repetition starts even if the arm was not detected as lowered
-   * @param opts.pickHour function that picks the next hour (receives the previous one)
+   * @param opts.pickHour function that picks the next hour (receives the previous hour and the
+   *                      number of repetitions already completed in the set)
    * @param opts.random random function (can be replaced in tests)
    */
   constructor(side, opts = {}) {
@@ -124,7 +125,7 @@ export class ClockExercise {
   }
 
   start(now) {
-    this.hour = this.pickHour(this.hour);
+    this.hour = this.pickHour(this.hour, this.reps.length);
     this.phase = PHASE.REACH;
     this.targetShownAt = now;
     this.holdStart = null;

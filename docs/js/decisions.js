@@ -26,7 +26,7 @@ const DIRECTION = Object.freeze({
 
 export const levelLabel = (difficulty) => {
   const d = normalizeState(difficulty);
-  return `${angleDeg(d)}° · ±${toleranceDeg(d)}° · ${repsOf(d)} reps`;
+  return `up to ${angleDeg(d)}° · ±${toleranceDeg(d)}° · ${repsOf(d)} reps`;
 };
 
 /** One row per set of a saved session, with the decision taken after it (null after the last set). */
@@ -49,7 +49,7 @@ export function sessionRows(session) {
         direction: DIRECTION[action] ?? 0,
         reason: d.reason || "",
         // A direction rule limited the options (the agent chose within them); an override replaced its choice.
-        rules: [d.guardActive && "No-harder rule", d.highGuardActive && "No-easier rule"].filter(Boolean),
+        rules: [d.guardActive && "No-harder rule", d.highGuardActive && "No-easier rule", d.progression && "Progression rule"].filter(Boolean),
         overridden: !!d.overridden,
         safety: !!(d.overridden || d.guardActive || d.highGuardActive),
         explored: !!d.explored,

@@ -77,6 +77,11 @@ EVALUATION_SESSIONS = 300  # per profile and policy
 # previous one ended at, as in the web app (the level is saved per arm). After a course a new patient
 # starts at the initial level. [SIM], fixed before the first run with courses.
 COURSE_SESSIONS = 20
+# D-062 (Proposed): the level's angle is the hardest target of a set and alternates with lower angles.
+MIXED_TARGETS = True
+# D-063 (Proposed): the app's decision layer — after two consecutive very good sets the agent chooses only
+# among harder actions (backend/rl/progression.py). Applied at run time, like the guards; not in training.
+PROGRESSION = True
 # D-052 (Proposed): a completed session is not the end of learning, the next session continues from its
 # level, so Model B training bootstraps across sessions (see run_episode_model_b).
 CONTINUE_ACROSS_SESSIONS = True
@@ -130,7 +135,8 @@ def reward_config():
 def training_config() -> TrainingConfig:
     """The session settings shared by training and evaluation."""
     return TrainingConfig(
-        difficulty=simulation_example_config(),
+        # D-062: sets mix targets, as in the app (the level's angle is the hardest target of a set)
+        difficulty=replace(simulation_example_config(), mixed_targets=MIXED_TARGETS),
         reward=reward_config(),
         initial_state=DifficultyState(*INITIAL_LEVELS),
         sets_per_session=DEFAULT_SETS_PER_SESSION,
@@ -256,7 +262,10 @@ def evaluate(agent_b: DynaQAgent, agent_a: DynaQAgent) -> dict[str, dict[str, di
                     session = replace(config, initial_state=state)
                     if policy is None:
                         agent, agent_gate = model_b[name]
-                        log, _ = run_episode_model_b(agent, patient, agent_gate, session, performance, k, learn=False)
+                        log, _ = run_episode_model_b(
+                            agent, patient, agent_gate, session, performance, k, learn=False,
+                            progression=PROGRESSION and name == "dyna_q_model_b",
+                        )
                     else:
                         log = run_policy_episode(policy, patient, gate, session, k, space=space_a)
                     state = final_state(log, state)

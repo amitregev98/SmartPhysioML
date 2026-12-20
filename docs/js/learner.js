@@ -58,6 +58,19 @@ export const permittedMask = (difficulty, accuracy = null) =>
     && !(guardActive(accuracy) && a.difficultyDirection > 0)
     && !(highGuardActive(accuracy) && a.difficultyDirection < 0));
 
+/**
+ * The agent's choice set (D-063, like backend/rl/progression.py): the safety gate's permitted actions,
+ * narrowed to the harder ones after `MIN_HIGH_STREAK` consecutive very good sets — when at least one
+ * harder action is permitted. A decision-layer rule, not safety: the gate still allows KEEP.
+ */
+export const MIN_HIGH_STREAK = LEARN.progressionMinHighStreak; // null = rule off
+export function choiceMask(difficulty, accuracy, highStreak) {
+  const permitted = permittedMask(difficulty, accuracy);
+  if (MIN_HIGH_STREAK === null || MIN_HIGH_STREAK === undefined || highStreak < MIN_HIGH_STREAK) return permitted;
+  const harder = permitted.map((m, i) => m && ACTIONS[i].difficultyDirection > 0);
+  return harder.some(Boolean) ? harder : permitted;
+}
+
 export const AGENT_SETTINGS = Object.freeze({
   nStates: N_STATES_B,
   nActions: N_ACTIONS,
@@ -84,9 +97,11 @@ export function makeAgent(saved, prior, random) {
 
 const NAMES = { target_angle_level: "target angle", target_zone_level: "target zone", repetitions_level: "repetitions" };
 
-function reasonText(executed, level, accuracy, explored, guarded) {
+function reasonText(executed, level, accuracy, explored, guarded, progressed = false) {
   const pct = accuracy === null ? 0 : Math.round(accuracy * 100);
   const perf = PERFORMANCE_LEVELS[level].toLowerCase();
+  if (progressed && executed.difficultyDirection > 0)
+    return `You reached ${pct}% of targets, and this was your second very good set in a row, so the agent made the ${NAMES[executed.dimension]} a little harder.`;
   if (guarded && executed.difficultyDirection === 0)
     return `You reached ${pct}% of targets. For safety, the exercise never gets harder after a difficult set, so it stays the same.`;
   if (highGuardActive(accuracy) && executed.difficultyDirection === 0)
@@ -111,6 +126,7 @@ export class SessionLearner {
     this.epsilon = epsilon;
     this.completedSets = 0;
     this.pending = null; // the latest decision, waiting for the next set's result to learn from it
+    this.highStreak = 0; // consecutive very good sets in this session (D-063)
     this.log = [];       // what the agent decided and learned (saved with the session for later analysis)
   }
 
@@ -121,7 +137,7 @@ export class SessionLearner {
     const terminal = (outcome === OUTCOME.SESSION_COMPLETED || outcome === OUTCOME.PATIENT_QUIT) && !continues;
     const nextLevel = performanceLevel(obs.targetAccuracy);
     const nextIndex = stateIndexB(p.nextDifficulty, nextLevel);
-    const nextMask = terminal ? null : permittedMask(p.nextDifficulty, obs.targetAccuracy);
+    const nextMask = terminal ? null : choiceMask(p.nextDifficulty, obs.targetAccuracy, this.highStreak);
     this.agent.learn(p.stateIndex, p.action, reward.total, nextIndex, nextMask, { terminal, truncated: continues });
     Object.assign(this.log[this.log.length - 1], { reward: reward.total, rewardParts: reward, outcome, nextStateIndex: nextIndex });
     this.pending = null;
@@ -130,26 +146,29 @@ export class SessionLearner {
   /** Called after each completed set. Returns the decision for the next set, or null if it was the last set. */
   afterSet(obs) {
     this.completedSets += 1;
+    this.highStreak = highGuardActive(obs.targetAccuracy) ? this.highStreak + 1 : 0; // ≥ the HIGH threshold
     const final = this.completedSets >= this.sets;
     if (this.pending) this._learnPending(obs, final ? OUTCOME.SESSION_COMPLETED : OUTCOME.CONTINUE);
     if (final) return null;
 
     const level = performanceLevel(obs.targetAccuracy);
     const s = stateIndexB(this.difficulty, level);
-    const mask = permittedMask(this.difficulty, obs.targetAccuracy);
+    const gateMask = permittedMask(this.difficulty, obs.targetAccuracy);
+    const mask = choiceMask(this.difficulty, obs.targetAccuracy, this.highStreak);
+    const progressed = mask.some((m, i) => gateMask[i] !== m); // the progression rule narrowed the choice
     const guarded = guardActive(obs.targetAccuracy);
     const { action, explored } = this.agent.selectAction(s, mask, this.epsilon);
     const proposed = ACTIONS[action];
     // Safety gate (final say). The mask already holds only permitted actions, so no override — but check anyway.
-    const permitted = mask[proposed.index];
+    const permitted = gateMask[proposed.index];
     const executed = permitted ? proposed : KEEP;
     const next = applyAction(this.difficulty, executed);
     this.pending = { stateIndex: s, action: executed.index, nextDifficulty: next };
     const decision = {
       policy: "dyna-q (model B)", proposed, executed, overridden: !permitted, explored, guardActive: guarded,
-      highGuardActive: highGuardActive(obs.targetAccuracy),
+      highGuardActive: highGuardActive(obs.targetAccuracy), progression: progressed,
       performance: PERFORMANCE_LEVELS[level], stateIndex: s, before: { ...this.difficulty }, next,
-      qValues: Array.from(this.agent.q[s]), reason: reasonText(executed, level, obs.targetAccuracy, explored, guarded),
+      qValues: Array.from(this.agent.q[s]), reason: reasonText(executed, level, obs.targetAccuracy, explored, guarded, progressed),
     };
     this.log.push({ set: this.completedSets, stateIndex: s, performance: decision.performance, proposed: proposed.name, executed: executed.name, explored });
     this.difficulty = next;
