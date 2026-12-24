@@ -9,6 +9,8 @@ Prints completion rate and the set at which unfinished sessions ended (sets 1..5
 Run: python scripts/check_low_accuracy_guard.py   (about 5 minutes)
 """
 
+import argparse
+from collections.abc import Sequence
 import importlib.util
 from pathlib import Path
 import sys
@@ -22,6 +24,7 @@ from backend.core.performance import simulation_example_performance_config  # no
 from backend.simulation.patient import SyntheticPatient  # noqa: E402
 from backend.simulation.profiles import get_profile  # noqa: E402
 from backend.training.model_b_runner import run_episode_model_b  # noqa: E402
+from experiments.console import use_utf8_output  # noqa: E402
 
 SEEDS = (2026, 11, 12)  # 2026 = the web app's prior; 11 and 12 fixed before the check
 PROFILES = ("limited", "fatigue_sensitive", "gradually_improving")
@@ -56,7 +59,16 @@ def _evaluate(pw, agent, guard: bool) -> dict[str, tuple[float, list[int]]]:
     return out
 
 
-def main() -> None:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Command-line options (none besides `--help`, which exits without running anything; B-05)."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the seed check and print the table."""
+    use_utf8_output()
+    parse_args(argv)
     pw = _load_pretrain()
     for seed in SEEDS:
         pw.SEED = seed

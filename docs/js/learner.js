@@ -74,10 +74,45 @@ export async function loadPrior(url = new URL("./model/dyna_q_prior.json", impor
   return res.json();
 }
 
-/** Agent for one arm: from Firebase if saved, otherwise a copy of the pre-trained table. */
+const isIndex = (x, n) => Number.isInteger(x) && x >= 0 && x < n;
+
+/**
+ * Why a stored agent (with a Q table of the right length) cannot be used, or null if it can
+ * (ALG-003 C-9, D-087 Proposed). Rejected: a Q value that is not a finite number after the numeric
+ * conversion the agent applies (NaN, ±Infinity, non-numeric text), and a model row with an index out of
+ * range, a reward that is not a finite number (including null or a numeric string, which would not
+ * always throw but are not valid stored rewards), flags other than 0/1/2, or a continuing outcome
+ * without a non-empty mask. All the other rejected values would make a session throw.
+ * Everything else is loaded exactly as before (null → 0, extra trailing values ignored, duplicate rows kept).
+ */
+export function storedAgentProblem(saved, nStates = N_STATES_B, nActions = N_ACTIONS) {
+  for (let i = 0; i < saved.q.length; i++) if (!Number.isFinite(Number(saved.q[i]))) return `Q value ${i} is not a finite number`;
+  const flat = saved.model ?? [];
+  if (!Array.isArray(flat)) return "the model is not an array";
+  const all = (1 << nActions) - 1;
+  for (let i = 0; i + 6 <= flat.length; i += 6) {
+    const [s, a, r, s2, bits, flags] = flat.slice(i, i + 6);
+    const row = `model row ${i / 6}`;
+    if (!isIndex(s, nStates) || !isIndex(a, nActions) || !isIndex(s2, nStates)) return `${row}: state or action out of range`;
+    if (typeof r !== "number" || !Number.isFinite(r)) return `${row}: the reward is not a finite number`;
+    if (flags !== 0 && flags !== 1 && flags !== 2) return `${row}: invalid flags`;
+    if (!Number.isInteger(bits) || bits < -1) return `${row}: invalid mask`;
+    if (!(flags & 1) && (bits < 1 || (bits & all) === 0)) return `${row}: a continuing outcome needs a non-empty mask`;
+  }
+  return null;
+}
+
+/**
+ * Agent for one arm: from Firebase if saved, otherwise a copy of the pre-trained table.
+ * A stored agent that would make the session throw (storedAgentProblem) is rejected with an error, so the
+ * caller falls back to the rule baseline and the stored document is not overwritten (ALG-003 C-9, D-087 Proposed).
+ */
 export function makeAgent(saved, prior, random) {
-  if (saved && Array.isArray(saved.q) && saved.q.length === N_STATES_B * N_ACTIONS)
+  if (saved && Array.isArray(saved.q) && saved.q.length === N_STATES_B * N_ACTIONS) {
+    const problem = storedAgentProblem(saved);
+    if (problem) throw new Error(`stored agent is invalid (${problem}); it is kept unchanged`);
     return DynaQAgent.fromJSON(saved, { ...AGENT_SETTINGS, random });
+  }
   if (!prior || prior.nStates !== N_STATES_B || prior.nActions !== N_ACTIONS) throw new Error("pre-trained agent does not match Model B");
   return new DynaQAgent({ ...AGENT_SETTINGS, q: prior.q, random });
 }

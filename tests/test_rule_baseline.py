@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from backend.core.actions import Action, action_effect
-from backend.core.difficulty import DifficultyState, simulation_example_config
+from backend.core.difficulty import DifficultyState, Dimension, simulation_example_config
 from backend.rl.spaces import action_index, action_mask
 from backend.safety.constraints import SafetyContext
 from backend.safety.gate import SafetyGate
@@ -49,8 +49,14 @@ def test_preregistered_thresholds_and_orders() -> None:
     assert config.harder_order == (Action.INCREASE_ANGLE, Action.INCREASE_REPS, Action.DECREASE_ZONE)
     assert config.easier_order == (Action.INCREASE_ZONE, Action.DECREASE_REPS, Action.DECREASE_ANGLE)
     # The easier order visits the dimensions in the reverse order of the harder one.
-    harder_dimensions = [action_effect(a)[0] for a in config.harder_order]  # type: ignore[index]
-    easier_dimensions = [action_effect(a)[0] for a in config.easier_order]  # type: ignore[index]
+
+    def dimension_of(action: Action) -> Dimension:
+        effect = action_effect(action)
+        assert effect is not None
+        return effect[0]
+
+    harder_dimensions = [dimension_of(a) for a in config.harder_order]
+    easier_dimensions = [dimension_of(a) for a in config.easier_order]
     assert easier_dimensions == list(reversed(harder_dimensions))
 
 
@@ -157,7 +163,7 @@ def test_only_observable_fields_are_read_and_no_randomness_is_used() -> None:
 )
 def test_rule_config_validation(kwargs: dict[str, object], error: type[Exception]) -> None:
     with pytest.raises(error):
-        RuleConfig(**kwargs)  # type: ignore[arg-type]
+        RuleConfig(**kwargs)  # pyright: ignore[reportArgumentType]  # invalid-input: parametrized invalid thresholds and orders must be rejected
 
 
 def test_equal_thresholds_are_allowed_and_orders_are_exported() -> None:
@@ -167,4 +173,4 @@ def test_equal_thresholds_are_allowed_and_orders_are_exported() -> None:
 
 def test_policy_needs_a_rule_config() -> None:
     with pytest.raises(TypeError):
-        RuleBasedPolicy(None)  # type: ignore[arg-type]
+        RuleBasedPolicy(None)  # pyright: ignore[reportArgumentType]  # invalid-input: a missing RuleConfig must be rejected

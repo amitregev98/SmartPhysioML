@@ -290,16 +290,16 @@ def test_same_seed_gives_equal_results_and_different_seed_does_not(profile_name:
 @pytest.mark.parametrize("bad_rng", [123, None, np.random.RandomState(1)])
 def test_only_a_generator_is_accepted_as_rng(bad_rng: object) -> None:
     with pytest.raises(TypeError):
-        SyntheticPatient(get_profile("limited"), bad_rng)  # type: ignore[arg-type]
+        SyntheticPatient(get_profile("limited"), bad_rng)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-Generator random source must be rejected
 
 
 def test_profile_and_settings_types_are_checked() -> None:
     with pytest.raises(TypeError):
-        SyntheticPatient("limited", np.random.default_rng(0))  # type: ignore[arg-type]
+        SyntheticPatient("limited", np.random.default_rng(0))  # pyright: ignore[reportArgumentType]  # invalid-input: a profile name is not a PatientProfile
     patient = SyntheticPatient(get_profile("limited"), np.random.default_rng(0))
     patient.start_session()
     with pytest.raises(TypeError):
-        patient.perform_set((90, 10, 5))  # type: ignore[arg-type]
+        patient.perform_set((90, 10, 5))  # pyright: ignore[reportArgumentType]  # invalid-input: a plain tuple is not ExerciseSettings
 
 
 # ---------------------------------------------------------------- AC-8 observable versus latent

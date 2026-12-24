@@ -37,7 +37,7 @@ class FixedAnswer:
     def permitted_actions(
         self, state: DifficultyState, config: DifficultyConfig, context: SafetyContext
     ) -> frozenset[Action]:
-        return self._answer  # type: ignore[return-value]
+        return self._answer  # pyright: ignore[reportReturnType]  # test-double: the fixture deliberately returns whatever it is given, including wrong types
 
 
 RANGE = LevelRangeConstraint(DifficultyState(0, 1, 0), DifficultyState(3, 2, 2))
@@ -119,7 +119,7 @@ def test_invalid_proposal_raises_instead_of_falling_back() -> None:
 @pytest.mark.parametrize("bad_proposal", [1, "KEEP", None])
 def test_review_rejects_non_actions(bad_proposal: object) -> None:
     with pytest.raises(TypeError):
-        GATES["both"].review(DifficultyState(1, 1, 1), bad_proposal, CONTEXTS[0])  # type: ignore[arg-type]
+        GATES["both"].review(DifficultyState(1, 1, 1), bad_proposal, CONTEXTS[0])  # pyright: ignore[reportArgumentType]  # invalid-input: a proposal that is not an Action must be rejected
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_test_fixtures_satisfy_the_protocol_structurally() -> None:
 @pytest.mark.parametrize("bad_value", [True, 1.0, "1"])
 def test_context_rejects_non_int(bad_value: object) -> None:
     with pytest.raises(TypeError):
-        SafetyContext(completed_sets=bad_value)  # type: ignore[arg-type]
+        SafetyContext(completed_sets=bad_value)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int completed_sets must be rejected
 
 
 def test_context_rejects_zero_sets() -> None:

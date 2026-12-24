@@ -451,15 +451,15 @@ def test_validation() -> None:
         DynaQAgent(2, 2, qcfg(), DynaQConfig(1), e, e)
     for bad in (True, 1.0, np.int64(3), "1"):
         with pytest.raises(TypeError):
-            DynaQConfig(bad)  # type: ignore[arg-type]
+            DynaQConfig(bad)  # pyright: ignore[reportArgumentType]  # invalid-input: non-int planning_steps must raise TypeError
     with pytest.raises(ValueError):
         DynaQConfig(-1)
     with pytest.raises(TypeError):
-        DynaQConfig(1, "last_observation")  # type: ignore[arg-type]
+        DynaQConfig(1, "last_observation")  # pyright: ignore[reportArgumentType]  # invalid-input: an unknown model_kind must raise
     with pytest.raises(TypeError):
-        DynaQAgent(2, 2, qcfg(), DynaQConfig(1), e, np.random.RandomState(0))  # type: ignore[arg-type]
+        DynaQAgent(2, 2, qcfg(), DynaQConfig(1), e, np.random.RandomState(0))  # pyright: ignore[reportArgumentType]  # invalid-input: legacy RandomState is not a Generator and must be rejected
     with pytest.raises(TypeError):
-        DynaQAgent(2, 2, qcfg(), 5, e, np.random.default_rng(1))  # type: ignore[arg-type]
+        DynaQAgent(2, 2, qcfg(), 5, e, np.random.default_rng(1))  # pyright: ignore[reportArgumentType]  # invalid-input: an int in place of DynaQConfig must raise
     agent = dyna(2, 2, 3)
     agent.plan(0)  # empty model, zero steps: allowed, nothing happens
     with pytest.raises(RuntimeError):
@@ -468,7 +468,7 @@ def test_validation() -> None:
         with pytest.raises(ValueError):
             agent.plan(bad)
     with pytest.raises(TypeError):
-        agent.plan(True)  # type: ignore[arg-type]
+        agent.plan(True)
     with pytest.raises(KeyError):
         agent.plan_pair(0, 0)
     with pytest.raises(IndexError):

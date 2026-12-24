@@ -118,7 +118,7 @@ class _Fixed:
         # S-1: deliberate protocol violation. The test feeds the gate lists, None and non-Action
         # members to verify it fails closed with SafetyConfigurationError; a valid value would
         # remove the test.
-        return self._result  # pyright: ignore[reportReturnType]
+        return self._result  # pyright: ignore[reportReturnType]  # test-double: deliberate protocol violation (S-1 above), the gate must fail closed
 
 
 @pytest.mark.parametrize(
@@ -156,7 +156,7 @@ def test_gate_rejects_bad_proposals_and_duplicate_names() -> None:
     gate = SafetyGate(config)
     for bad in (1, "KEEP", None):
         with pytest.raises(TypeError):
-            gate.review(DifficultyState(1, 1, 1), bad, SafetyContext(1))  # type: ignore[arg-type]
+            gate.review(DifficultyState(1, 1, 1), bad, SafetyContext(1))  # pyright: ignore[reportArgumentType]  # invalid-input: non-Action proposals must make the gate fail closed
     with pytest.raises(ValueError):
         SafetyGate(config, [_Fixed("x", frozenset({Action.KEEP})), _Fixed("x", frozenset({Action.KEEP}))])
     with pytest.raises(ValueError):

@@ -9,7 +9,13 @@ Policies:
   (seeds 2026, 11, 12, 13, 14), with both run-time direction guards (D-048 no harder after < 0.6,
   D-055 no easier after ≥ 0.9). One table, so its range is a single value.
 - `dyna_q_model_b` — one Model B agent per seed, same guards (shows the seed variance).
-- `dyna_q_model_a` — Model A Dyna-Q, same reward and courses (sessions terminal, no guards).
+- `dyna_q_model_a` — Model A Dyna-Q, courses (sessions terminal, no guards). **INT-001 note:** every
+  recorded `dyna_q_model_a` number on this page (and in `docs/js/model/dyna_q_prior.json`) was produced
+  before the AUD-002 B-01 fix, when the Model A runner did NOT charge the change cost of the "spec"
+  reward (D-050). So the Model A agent was trained with the same reward EXCEPT the 0.25 change cost, not
+  with exactly the same reward. The numbers were not regenerated (Orchestrator decision, 2026-12-20);
+  rerunning `scripts/evaluate_web_agent.py` with the current code would charge the cost and may change
+  them. The guard setting is unchanged (`pretrain("A", guard=False)`).
 - `rule_baseline` (D-041) and `fixed_start` (no adaptation).
 
 All Model B agents use the spec-aligned reward (D-050), are trained on courses of sessions (D-051) with
@@ -117,3 +123,32 @@ fatigue_sensitive 0.99, appropriate 0.69, wrong direction 0.00, difficulty 0.38 
 The six profiles, the simulator and every threshold are [SIM] values, not clinical. The evaluation
 uses frozen greedy policies; the app also keeps learning online with exploration 0.05 (D-047). The
 learning-curve numbers in finding 6 are from the D-052 run.
+
+Added by ALG-003: this page evaluates frozen policies only. The online learner (the prior plus
+Dyna-Q with n = 100 and an empty model at the start of each session, R-6) is evaluated in
+ALGORITHM_AUDIT.md Part 3 (experiment E4; draft in `workflow/tasks/ALG-003/IMPLEMENTATION.md`).
+
+## Root-cause analysis (ALG-003E)
+
+Added by ALG-003E. The tables and text above are unchanged. All values are [SIM].
+
+- The ensemble, rule and fixed_start columns above were reproduced from the code to 2 decimals. The
+  committed prior equals the mean of the five retrained seeds to within 5e-7.
+- The rule's "appropriate" equals 1 − infeasible/needed exactly (0.86 = (5 × 1 + 0.14)/6). Its advanced
+  row is the hardest-corner effect: 87 % of advanced's needed decisions there have no harder action.
+- The 0.00 wrong-direction of every guarded policy is structural, because the guards use the metric's own
+  thresholds. It is not learned.
+- Advanced at about 1 % has several plausible contributing causes:
+  - the training reward gives no one-step gain for a harder angle;
+  - state aliasing with the other profiles (indicative);
+  - the D-055 guard;
+  - ensemble averaging (one ensemble, descriptive).
+
+  For the five evaluated policies, a room bound keeps advanced below 0.9 in every course. That bound does
+  not cap a policy that regains room by easier moves at MEDIUM sets. A reviewer's approximation finds a
+  guarded policy near 0.9.
+
+  The simulator value σ = 3 is decisive: with σ = 5 (a counterfactual patient) the prior scores 0.79.
+
+Details, proofs and confidence intervals: [EVALUATION_ROOT_CAUSES.md](EVALUATION_ROOT_CAUSES.md). Profile
+audit: [PROFILE_AUDIT.md](PROFILE_AUDIT.md).

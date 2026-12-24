@@ -107,6 +107,8 @@ or literature, and none may be presented as a clinical value. The method (hand-d
 probabilistic user models for developing the algorithm) is supported by Tsiakas §5;
 no value is. Code: `backend/simulation/profiles.py`, `backend/simulation/patient.py`.
 Demo: `.venv\Scripts\python.exe -m experiments.demo_simulation --seed 2026`.
+Profile audit (ALG-003E, D-092 Proposed): every value classified, each named behaviour checked with the
+exact kernel: `docs/PROFILE_AUDIT.md`.
 
 ### 6.1 Formulas
 
@@ -490,6 +492,20 @@ evaluation, not by Q values.
   neither the simulator nor the reward was tuned for it.
 - Deferred: prioritized sweeping, Dyna-Q+, model forgetting, two-stage sampling.
 
+### 10.6 ALG-003 extension: m observed pairs, and measured results
+
+ALG-003 extends §10.3 from k planning updates on one pair to m observed pairs. In one real step the
+number of planning draws of a given pair is K ~ Binomial(n, 1/m) (the model update comes before
+planning, so m is fixed during planning). For a fixed target, `Q_after - y = (1 - alpha)^(1 + K) (Q_before - y)`,
+and the expected kept weight is `(1 - alpha)(1 - alpha/m)^n`, so the effective step size is
+alpha_eff(n, m) = 1 - (1 - alpha)(1 - alpha/m)^n. For the app's first step (empty model, m = 1,
+n = 100) the prior keeps 0.9^101, about 2.4e-5, on that pair. Python and JS tests check the identity
+with K replayed from the planning random stream (`tests/test_dyna_q_validation.py`,
+`docs/tests/dyna_validation.test.mjs`). The measured effect of planning budgets, of the model type
+(last observation vs an empirical outcome distribution, D-083) and of the overwrite of the prior
+online (D-084) is reported in ALGORITHM_AUDIT.md Part 3 (draft in
+`workflow/tasks/ALG-003/IMPLEMENTATION.md`). All results there are [SIM].
+
 ## 11. Simulation experiments (DEV-008) [SIM] / [PROP]
 
 Everything below is SYNTHETIC and NON-CLINICAL. The protocol, the hypotheses and the verdict rules were
@@ -526,3 +542,38 @@ Findings (descriptive, no multiple-comparison correction):
 - Limitations: Model A greedy policies are open-loop within a session; pairing is exact only for the first set
   of an evaluation session (R-2); `gradually_improving` capacity grows without bound at the evaluated session
   index; epsilon stays near 0.88 during training; no simulator, reward or [SIM] value was tuned.
+
+## 12. Q-Learning correctness and validation (ALG-002) [SIM] / [PROP]
+
+Full report: `workflow/tasks/ALG-002/IMPLEMENTATION.md` (Cycle 1, with the draft of `ALGORITHM_AUDIT.md`
+Part 2). Decisions D-077..D-081 are Proposed.
+
+- **Bellman update:** bit-equal to an independent pure-Python oracle (4 settings × 10 000 transitions) and
+  to hand calculations (HC-1..HC-6); the JS port (`docs/js/rl.js`, planning 0) is bit-equal too. No
+  implementation bug was found in the Q-Learning update, masks, ε-greedy selection, tie-breaking,
+  persistence or the training/evaluation separation.
+- **Reference MDPs with known Q\*** (`experiments/q_learning_validation.py`, 220 runs, seed 2026): all
+  pre-registered rules RA-1..RA-5 pass. Deterministic E1: final error < 1e-11 under uniform generative
+  sampling, Q0 is forgotten; under ε = 0.1 behaviours and FAST-0 it reaches the optimal policy but not Q\*
+  within the budget (max error 0.09-2.18). Stochastic E3 (large gap): optimal policy in 10/10 seeds, error ≤ B.
+  E3 is a weak test of stochastic transitions: the redesign makes V\* ≡ 20, so at Q\* only the ±0.5 reward
+  noise remains. H and L were a free choice within the redesign rule.
+  Stochastic E2 (gaps 0.025-0.15, noise): constant α = 0.1 leaves a residual max error of 1.2-2.0 (median over seeds, per condition) and
+  median agreement 0.78-0.89; a Robbins–Monro step (oracle only) reaches median agreement 1.0.
+- **Convergence assumptions:** constant α is not Robbins–Monro; ε_k = 0.9·0.9999^k has a finite sum (9000)
+  and is not GLIE; the simulator is not a stationary MDP in the agent's state. No theoretical convergence
+  claim is made for the simulator or the app (D-079).
+- **Usefulness under the simulator** (`experiments/q_learning_usefulness.py`, pure Q-Learning, 5 seeds,
+  30 000 sessions): completion rises clearly over fixed difficulty and random (guarded QL-B 0.990 vs
+  fixed 0.783), but band time and difficulty do not improve, and metric IV (existing definition) is
+  0.146 guarded, far below the rule baseline (0.876) and the 0.9 target. Pre-registered primary verdict
+  (QL-B guarded, app-like): **"not shown"**. Secondary arms (unguarded QL-B, QL-A) are reported without a
+  verdict. Descriptively, they meet U1 and U2 in 5/5 seeds but not U4.
+- **R-12** (the prior never goes above 90°): classified "(i) reward / Phase 4" by the pre-registered rule,
+  on weak evidence. For `advanced`, the best angle ≥ 3 fixed difficulty beats the best angle ≤ 2 one by
+  only 0.009 per step (CI [−0.044, 0.048]). With 3 courses that CI is just the min..max of three
+  differences, so the reward looks roughly indifferent to > 90°, not opposed. The best cells were selected
+  on the same courses, and E-R12a is a KEEP-only proxy. R-12 needs no Q-Learning defect to be explained,
+  but a Q-Learning part is not excluded.
+- Limitations: 5 (sweep: 3) seeds give coarse percentile CIs; no multiple-comparison correction;
+  evaluation pairing is exact for set 1 only; every profile, reward and threshold is [SIM].

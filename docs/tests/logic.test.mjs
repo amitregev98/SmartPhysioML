@@ -13,7 +13,8 @@ import {
   hourForAngle, targetHour, angleDeg, zoneRadiusFraction, normalizeState, repsOf,
 } from "../js/difficulty.js";
 import { decide, proposeRule, safetyGate } from "../js/adapt.js";
-import { lastTrainedText } from "../js/progress.js";
+import { lastTrainedText, renderProgressInto } from "../js/progress.js";
+import { closeSet, endSessionEarly, isFullUnclosedSet, savedSetCount, RestCountdown, loadSavedAgent, agentToSave } from "../js/session.js";
 import { rewardForStep } from "../js/reward.js";
 import { FrameStats, captureFrom } from "../js/metrics.js";
 import { sessionsCsv, measurementsCsv, fileSlug, SESSION_COLUMNS } from "../js/export.js";
@@ -645,6 +646,186 @@ test("'last trained' text", () => {
   assert.equal(lastTrainedText([{ date: new Date(2026, 11, 5, 9).toISOString() }], today), "Trained today");
   assert.equal(lastTrainedText([{ date: new Date(2026, 11, 4, 9).toISOString() }], today), "Last: yesterday");
   assert.equal(lastTrainedText([{ date: new Date(2026, 11, 1, 9).toISOString() }], today), "Last: 4 days ago");
+});
+
+// --- AUD-001 regressions (INT-001W) ---
+// A session as main.js builds it, with the real agent (seeded random) and the real set bookkeeping.
+const newSession = (learner = new SessionLearner(makeAgent(null, prior, () => 0.5), INITIAL_STATE, 5, 0)) =>
+  ({ learner, difficulty: { ...INITIAL_STATE }, sets: [], decisions: [] });
+// Statistics of a set as main.js collects them (all repetitions done when done === target).
+const statsOf = (d, done, hits) => ({
+  target: repsOf(d), done, hits, times: Array(hits).fill(2000), maxAngle: 95,
+  totalMs: hits * 2000 + (done - hits) * 8000, qualities: Array(done).fill(0.9),
+});
+
+test("F-01 root cause: a quit observation of a full set is rejected by the reward (why the full set must be closed first)", () => {
+  const s = new SessionLearner(makeAgent(null, prior, () => 0.5), INITIAL_STATE, 5, 0);
+  const dec = s.afterSet(obsFull(INITIAL_STATE, repsOf(INITIAL_STATE)));
+  const n = repsOf(dec.next);
+  assert.throws(() => s.quit(observationOf({ difficulty: dec.next, done: n, hits: n, totalTimeMs: 12000, quality: 0.9, quit: true })), /earlyTermination/);
+});
+
+test("F-01: ending right after the last repetition of a set closes it as completed, then records the quit", () => {
+  const ses = newSession();
+  closeSet(ses, statsOf(ses.difficulty, repsOf(ses.difficulty), repsOf(ses.difficulty)), 5); // set 1, closed normally
+  const full = statsOf(ses.difficulty, repsOf(ses.difficulty), repsOf(ses.difficulty));       // set 2: full, arm not lowered yet
+  assert.equal(isFullUnclosedSet(full), true);
+  assert.equal(savedSetCount(ses, full), 2);
+  const r = endSessionEarly(ses, full, 5);
+  assert.equal(r.learningError, null);
+  assert.equal(r.closedFullSet, true);
+  assert.equal(r.finishedAll, false);
+  assert.equal(ses.sets.length, 2);                 // the full set is saved
+  assert.equal(ses.sets[1].reps, full.target);
+  assert.equal(full.ended, true);
+  assert.deepEqual(ses.learner.log.map((x) => x.outcome), ["CONTINUE", "PATIENT_QUIT"]);
+  assert.ok(ses.learner.log.at(-1).reward < 0);
+  assert.equal(ses.learner.agent.realSteps, 2);
+  assert.equal(ses.decisions.length, 2);
+});
+
+test("F-01: ending after the last repetition of the LAST set completes the session (no quit)", () => {
+  const ses = newSession();
+  for (let set = 1; set <= 4; set++) closeSet(ses, statsOf(ses.difficulty, repsOf(ses.difficulty), repsOf(ses.difficulty)), 5);
+  const full = statsOf(ses.difficulty, repsOf(ses.difficulty), repsOf(ses.difficulty));
+  const r = endSessionEarly(ses, full, 5);
+  assert.equal(r.learningError, null);
+  assert.equal(r.finishedAll, true);
+  assert.equal(ses.sets.length, 5);
+  assert.equal(ses.decisions.length, 4);
+  assert.equal(ses.learner.log.at(-1).outcome, "SESSION_COMPLETED");
+  assert.ok(!ses.learner.log.some((x) => x.outcome === "PATIENT_QUIT"));
+});
+
+test("F-01: a set that is not full still ends as before (partial observation, PATIENT_QUIT, not saved as a set)", () => {
+  const ses = newSession();
+  closeSet(ses, statsOf(ses.difficulty, repsOf(ses.difficulty), repsOf(ses.difficulty)), 5);
+  const partial = statsOf(ses.difficulty, 1, 0);
+  assert.equal(isFullUnclosedSet(partial), false);
+  const r = endSessionEarly(ses, partial, 5);
+  assert.equal(r.learningError, null);
+  assert.equal(r.closedFullSet, false);
+  assert.equal(ses.sets.length, 1);
+  assert.equal(ses.learner.log.at(-1).outcome, "PATIENT_QUIT");
+  // quitting on the rest screen (the set already closed) uses a 0-repetition observation
+  const rest = newSession();
+  const closed = statsOf(rest.difficulty, repsOf(rest.difficulty), 4);
+  closeSet(rest, closed, 5);
+  assert.equal(endSessionEarly(rest, closed, 5).learningError, null);
+  assert.equal(rest.learner.log.at(-1).outcome, "PATIENT_QUIT");
+});
+
+test("F-01: a learning error never escapes, so the session is still saved", () => {
+  const throwing = { afterSet: () => null, quit: () => { throw new Error("boom"); } };
+  const ses = { learner: throwing, difficulty: { ...INITIAL_STATE }, sets: [{ reps: 5, hits: 5 }], decisions: [] };
+  const r = endSessionEarly(ses, statsOf(INITIAL_STATE, 1, 1), 5);
+  assert.match(String(r.learningError), /boom/);
+  assert.equal(ses.sets.length, 1);
+});
+
+test("F-01: the first set full but not closed counts as a saved set; the rule baseline also closes it", () => {
+  const ses = { learner: null, difficulty: { ...INITIAL_STATE }, sets: [], decisions: [] };
+  const full = statsOf(INITIAL_STATE, repsOf(INITIAL_STATE), repsOf(INITIAL_STATE));
+  assert.equal(savedSetCount(ses, full), 1);
+  assert.equal(savedSetCount(ses, statsOf(INITIAL_STATE, 2, 2)), 0);
+  assert.equal(savedSetCount(ses, null), 0);
+  const r = endSessionEarly(ses, full, 5);
+  assert.equal(r.learningError, null);
+  assert.equal(ses.sets.length, 1);
+  assert.equal(ses.decisions[0].executed.name, "INCREASE_ANGLE"); // rule baseline after 100%
+});
+
+test("closeSet stores the same set result main.js always saved", () => {
+  const ses = newSession();
+  const st = statsOf(INITIAL_STATE, 5, 4);
+  const { result, before, decision } = closeSet(ses, st, 5);
+  assert.deepEqual(before, INITIAL_STATE);
+  assert.deepEqual(result, {
+    difficulty: { ...INITIAL_STATE }, reps: 5, hits: 4, successRate: 0.8, avgTimeMs: 2000, maxAngle: 95,
+    totalTimeMs: 4 * 2000 + 8000, quality: 0.9,
+  });
+  assert.ok(decision);
+  assert.deepEqual(ses.difficulty, decision.next);
+});
+
+test("F-02: the rest countdown does not move while the app is hidden, so no set starts while the patient is away", () => {
+  const c = new RestCountdown(30);
+  for (let i = 0; i < 29; i++) assert.equal(c.tick(false), false);
+  assert.equal(c.left, 1);
+  for (let i = 0; i < 1000; i++) assert.equal(c.tick(true), false); // away for a long time
+  assert.equal(c.left, 1);
+  assert.equal(c.tick(false), true); // back: the last second runs out only now
+  assert.equal(c.left, 0);
+});
+
+const EVIL = "<img src=x onerror=alert(document.domain)>";
+test("F-03: patient-controlled session fields never reach the progress or decisions HTML as markup", () => {
+  const evil = {
+    date: EVIL, side: "right", durationSec: EVIL, sets: EVIL, successRate: EVIL, maxAngle: EVIL, level: EVIL,
+    setResults: [{ hits: EVIL, reps: EVIL, quality: EVIL, difficulty: EVIL }], decisions: [{ executed: EVIL, reason: EVIL, policy: EVIL }],
+  };
+  const el = { innerHTML: "" };
+  renderProgressInto(el, [evil, { ...evil }]);
+  assert.ok(!el.innerHTML.includes("<img"), "progress view contains raw markup");
+  const html = decisionsHtml([evil]);
+  assert.ok(!html.includes("<img"), "decisions view contains raw markup");
+  // malformed lists do not break the view
+  assert.ok(decisionsHtml([{ date: "2026-12-01T10:00:00Z", setResults: EVIL, decisions: EVIL }]).includes("0 sets"));
+});
+
+test("F-03: valid sessions render the same values as before", () => {
+  const today = new Date(2026, 11, 20, 12);
+  const s1 = { date: new Date(2026, 11, 18, 10).toISOString(), durationSec: 125, sets: 5, successRate: 0.8, maxAngle: 90, level: 3 };
+  const s2 = { date: new Date(2026, 11, 20, 10).toISOString(), durationSec: 61, sets: 4, successRate: 0.6, maxAngle: 102, level: 4 };
+  const el = { innerHTML: "" };
+  renderProgressInto(el, [s1, s2], today);
+  for (const text of ["2:05 · 5 sets · Level 3", "1:01 · 4 sets · Level 4", ">102°<", "+12° since first session", ">70%<", "3 → 4", "80% success"])
+    assert.ok(el.innerHTML.includes(text), `missing ${text}`);
+  const rows = sessionRows(sampleSession());
+  assert.equal(rows[0].hits, 5);
+  assert.ok(decisionsHtml([sampleSession()]).includes("5 of 5 targets · 100% · quality 90%"));
+});
+
+test("S-01: an agent that could not be read is not overwritten at the end of the session", async () => {
+  const failed = await loadSavedAgent(async () => { throw new Error("offline"); });
+  assert.equal(failed.loadFailed, true);
+  assert.equal(failed.saved, null);
+  const none = await loadSavedAgent(async () => null); // a new patient: no agent yet
+  assert.equal(none.loadFailed, false);
+  const learner = new SessionLearner(makeAgent(null, prior, () => 0.5), INITIAL_STATE, 5, 0);
+  assert.equal(agentToSave({ learner, agentLoadFailed: true }), null);
+  const json = agentToSave({ learner, agentLoadFailed: false });
+  assert.equal(json.q.length, N_STATES_B * N_ACTIONS);
+  assert.equal(agentToSave({ learner: null, agentLoadFailed: false }), null);
+});
+
+test("S-04: CSV text cells that start like a formula stay text; numbers stay numbers", () => {
+  const csv = sessionsCsv([{
+    date: "2026-12-12T10:00:00Z", side: "right", completed: true,
+    setResults: [{ difficulty: D0, reps: 5, hits: 4 }],
+    decisions: [{ executed: "@SUM(A1)", reason: "+1, -1" }],
+  }], "=HYPERLINK(\"http://x\")");
+  const line = csv.split("\r\n")[1];
+  assert.ok(line.startsWith(`"'=HYPERLINK(""http://x"")",`), line);
+  assert.ok(line.includes(",'@SUM(A1),\"'+1, -1\","), line);
+  const m = measurementsCsv([{ participant: "-P3", time: "\tt", arm: "left", lighting: "Dim", position: "90°", appAngle: 85, goniometer: 90, frames: 10, detectionRate: 1, meanMs: -0 }]);
+  assert.ok(m.split("\r\n")[1].startsWith("'-P3,'\tt,left,Dim,90°,85,90,-5,10,1,0"), m);
+});
+
+test("INT-001W R-2: a stored session whose setResults or decisions is not an array adds no rows and does not throw", () => {
+  const valid = {
+    date: "2026-12-12T10:00:00Z", side: "right", completed: true,
+    setResults: [{ difficulty: D0, reps: 5, hits: 4 }], decisions: [{ executed: "keep", reason: "ok" }],
+  };
+  const damaged = [{}, "abc", 5, true].map((setResults, k) => ({ date: `2026-12-1${k}T09:00:00Z`, side: "left", setResults }));
+  const noDecisions = { date: "2026-12-13T10:00:00Z", side: "left", setResults: [{ difficulty: D0, reps: 5, hits: 5 }], decisions: { 0: { executed: "x" } } };
+  const csv = sessionsCsv([...damaged, valid, noDecisions], "P1");
+  const lines = csv.split("\r\n").filter((l) => l);
+  assert.equal(lines.length, 3, csv); // header + the valid session's set + the set of the session with damaged decisions
+  assert.ok(lines[1].includes(",keep,ok,"), lines[1]);
+  const cols = lines[2].split(",");
+  assert.equal(cols[SESSION_COLUMNS.indexOf("decision")], "", lines[2]);
+  assert.equal(cols[SESSION_COLUMNS.indexOf("hits")], "5", lines[2]);
 });
 
 for (const [name, fn] of tests) {

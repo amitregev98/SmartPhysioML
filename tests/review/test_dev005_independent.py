@@ -230,7 +230,7 @@ class Spy:
 def test_reward_reads_only_the_seven_observable_fields() -> None:
     spy = Spy()
     for outcome in (RewardOutcome.CONTINUE, RewardOutcome.SESSION_COMPLETED, RewardOutcome.SAFETY_STOP):
-        reward_for_step(spy, outcome, SHAPED)  # type: ignore[arg-type]
+        reward_for_step(spy, outcome, SHAPED)  # pyright: ignore[reportArgumentType]  # test-double: Spy stands in for the observation to record attribute reads
     assert set(spy.reads) <= SEVEN_FIELDS
     assert set(spy.reads) == SEVEN_FIELDS
 
@@ -258,9 +258,9 @@ def test_identical_observations_give_identical_rewards_regardless_of_hidden_stat
     result = a.perform_set(ExerciseSettings(90, 10, 5))
     outcome = RewardOutcome.PATIENT_QUIT if result.observation.early_termination else RewardOutcome.CONTINUE
     with pytest.raises(TypeError):
-        reward_for_step(result, outcome, CFG)  # type: ignore[arg-type]
+        reward_for_step(result, outcome, CFG)  # pyright: ignore[reportArgumentType]  # invalid-input: a whole SetResult is not an observation and must raise TypeError
     with pytest.raises(TypeError):
-        reward_for_step(result.latent, outcome, CFG)  # type: ignore[arg-type]
+        reward_for_step(result.latent, outcome, CFG)  # pyright: ignore[reportArgumentType]  # invalid-input: latent state is not an observation and must raise TypeError
     fields = {k: getattr(result.observation, k) for k in SEVEN_FIELDS}
     assert reward_for_step(result.observation, outcome, CFG) == reward_for_step(Obs(**fields), outcome, CFG)
 

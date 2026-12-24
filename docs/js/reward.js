@@ -54,7 +54,12 @@ export function challengeScore(accuracy, cfg) {
   return 1;
 }
 
-/** Exact sum (like Python's math.fsum) — Neumaier summation, to get exactly the same number. */
+/**
+ * Compensated (Neumaier) summation, to match Python's math.fsum on the reward's terms. It is NOT
+ * correctly rounded in general (e.g. [1, 2^-53, 2^-106] gives 1, math.fsum gives 1 + 2^-52), but on
+ * the reward's realistic inputs (a few terms between -6 and 6) no difference was found
+ * (tests/test_mdp_python_js_consistency.py, ALG-001 F-11). The golden cases check the actual values.
+ */
 function fsum(values) {
   let sum = 0, c = 0;
   for (const v of values) {

@@ -10,6 +10,7 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from backend.simulation.profiles import PROFILE_NAMES
@@ -24,12 +25,15 @@ from experiments.analysis import (
     TRAINING_BLOCK_COLUMNS,
 )
 from experiments.run_experiments import (
+    _as_float,
+    _as_int,
     caveats,
     ExperimentConfig,
     default_preset,
     main,
     methods_of,
     quick_preset,
+    replicate_values,
     run_experiment,
 )
 
@@ -288,3 +292,32 @@ def test_a_profile_gives_the_same_rows_alone_or_together(quick_dir: Path, tmp_pa
 def test_cli_rejects_unknown_profiles(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         main(["--quick", "--profiles", "nobody", "--out-dir", str(tmp_path / "x")])
+
+
+# ----- typed accessors of the result-row cells (QA-002) ------------------------------------------
+
+
+@pytest.mark.parametrize("cell", [3, 2.5, True, False, np.int64(4), np.float64(0.25), np.float32(1.5), np.bool_(True)])
+def test_row_cell_accessors_equal_int_and_float_for_numeric_cells(cell: float | np.number | np.bool_) -> None:
+    assert _as_float(cell) == float(cell)
+    assert _as_int(cell) == int(cell)
+    assert type(_as_float(cell)) is float and type(_as_int(cell)) is int
+
+
+@pytest.mark.parametrize("cell", [None, "7", "1.5", (1, 2), [1], {"a": 1}, object()])
+def test_row_cell_accessors_reject_non_numeric_cells(cell: object) -> None:
+    with pytest.raises(TypeError):
+        _as_float(cell)
+    with pytest.raises(TypeError):
+        _as_int(cell)
+
+
+def test_replicate_values_keeps_numbers_converts_bool_and_rejects_other_cells() -> None:
+    metric = SUMMARY_METRICS[0]
+    base: dict[str, object] = {"method": "m", "profile": "p", "reward_condition": "r"}
+    rows = [{**base, metric: 0.5}, {**base, metric: 2}, {**base, metric: True}, {**base, metric: None}]
+    values = replicate_values(rows)[("m", "p", "r", metric)]
+    assert values == [0.5, 2, 1.0, None]
+    assert type(values[2]) is float
+    with pytest.raises(TypeError):
+        replicate_values([{**base, metric: "0.5"}])

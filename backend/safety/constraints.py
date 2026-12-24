@@ -15,6 +15,19 @@ from backend.core.difficulty import DifficultyConfig, DifficultyState
 from backend.core.transitions import is_valid_action
 
 
+def _is_finite(value: int | float) -> bool:
+    """True if an int or float is finite as a float.
+
+    `math.isfinite(10**400)` raises a bare OverflowError (the int does not fit a float); such a
+    value counts as "not finite", so the callers raise their documented ValueError instead
+    (INT-001, AUD-002 B-04; the same rule as `set_reward._is_finite_number`).
+    """
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 @dataclass(frozen=True)
 class SafetyContext:
     """Information available to safety rules at a decision point (simulation-only).
@@ -36,7 +49,7 @@ class SafetyContext:
         if accuracy is not None:
             if not isinstance(accuracy, (int, float)) or isinstance(accuracy, bool):
                 raise TypeError(f"last_target_accuracy must be a real number or None, got {accuracy!r}")
-            if not math.isfinite(accuracy) or not 0.0 <= accuracy <= 1.0:
+            if not _is_finite(accuracy) or not 0.0 <= accuracy <= 1.0:
                 raise ValueError(f"last_target_accuracy must be in [0, 1], got {accuracy!r}")
 
 
@@ -102,7 +115,7 @@ class NoHarderAfterLowAccuracyConstraint:
     def __init__(self, threshold: float, name: str = "no_harder_after_low_accuracy") -> None:
         if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
             raise TypeError(f"threshold must be a real number, got {threshold!r}")
-        if not math.isfinite(threshold) or not 0.0 < threshold <= 1.0:
+        if not _is_finite(threshold) or not 0.0 < threshold <= 1.0:
             raise ValueError(f"threshold must be in (0, 1], got {threshold!r}")
         self.threshold = float(threshold)
         self.name = name
@@ -129,7 +142,7 @@ class NoEasierAfterHighAccuracyConstraint:
     def __init__(self, threshold: float, name: str = "no_easier_after_high_accuracy") -> None:
         if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
             raise TypeError(f"threshold must be a real number, got {threshold!r}")
-        if not math.isfinite(threshold) or not 0.0 < threshold <= 1.0:
+        if not _is_finite(threshold) or not 0.0 < threshold <= 1.0:
             raise ValueError(f"threshold must be in (0, 1], got {threshold!r}")
         self.threshold = float(threshold)
         self.name = name

@@ -28,6 +28,8 @@ Run:  python scripts/evaluate_web_agent.py        (about 5 minutes on 2 cores)
 Out:  results/web_agent_evaluation/{summary.json, summary.md, *.svg}   (results/ is git-ignored)
 """
 
+import argparse
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 import importlib.util
@@ -45,12 +47,14 @@ from backend.core.actions import difficulty_direction  # noqa: E402
 from backend.core.performance import simulation_example_performance_config  # noqa: E402
 from backend.rl.model_b import ModelBStateSpace  # noqa: E402
 from backend.rl.spaces import StateSpace  # noqa: E402
-from backend.simulation.patient import SyntheticPatient  # noqa: E402
+from backend.core.difficulty import ExerciseSettings  # noqa: E402
+from backend.simulation.patient import SetResult, SyntheticPatient  # noqa: E402
 from backend.simulation.profiles import PROFILE_NAMES, get_profile  # noqa: E402
 from backend.training.baselines import RuleBasedPolicy, simulation_example_rule_config  # noqa: E402
 from backend.training.evaluation import FixedPolicy, GreedyAgentPolicy, run_policy_episode  # noqa: E402
 from backend.training.model_b_runner import run_episode_model_b  # noqa: E402
 from experiments.analysis import difficulty_index  # noqa: E402
+from experiments.console import use_utf8_output  # noqa: E402
 from experiments.svg_plot import BarGroup, Series, bar_chart, line_chart, write_svg  # noqa: E402
 
 SEEDS = (2026, 11, 12, 13, 14)  # the ensemble seeds of the web app's prior (D-053)
@@ -82,7 +86,7 @@ class RecordingPatient:
         self.accuracies = []
         self._patient.start_session()
 
-    def perform_set(self, settings):  # type: ignore[no-untyped-def]
+    def perform_set(self, settings: ExerciseSettings) -> SetResult:
         result = self._patient.perform_set(settings)
         self.accuracies.append(result.observation.target_accuracy)
         return result
@@ -106,6 +110,8 @@ def _evaluate(pw, name: str, agent_b, policies: dict) -> dict[str, dict[str, flo
                 rng = np.random.default_rng([pw.EVALUATION_SEED, profile_index, j])
                 patient = RecordingPatient(SyntheticPatient(get_profile(profile), rng))
                 state = config.initial_state
+            if patient is None:  # unreachable: every course starts with k == 0
+                raise RuntimeError("a course must start with session 0")
             session = replace(config, initial_state=state)
             if name.startswith("dyna_q_model_b"):
                 log, _ = run_episode_model_b(agent_b, patient, guarded_gate, session, performance, k, learn=False)
@@ -140,7 +146,7 @@ def _evaluate_seed(seed: int) -> dict[str, object]:
     pw.SEED = seed
     history: list[int] = []
     agent_b, _ = pw.pretrain("B", guard=False, history=history)
-    agent_a, _ = pw.pretrain("A")
+    agent_a, _ = pw.pretrain("A", guard=False)  # as recorded: Model A trained without the guards (INT-001, B-02)
     space_a = StateSpace(pw.training_config().difficulty)
     policies = {
         "dyna_q_model_a": GreedyAgentPolicy(agent_a, space_a),
@@ -247,7 +253,16 @@ def _charts(summary: dict, runs: list[dict]) -> None:
     )
 
 
-def main() -> None:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Command-line options (none besides `--help`, which exits without running anything; B-05)."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Train, evaluate and write the summary under `results/web_agent_evaluation/`."""
+    use_utf8_output()  # the help text contains '→' (INT-001 review R-4)
+    parse_args(argv)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(max_workers=2) as pool:
         runs = sorted(pool.map(_evaluate_seed, SEEDS), key=lambda run: SEEDS.index(run["seed"]))

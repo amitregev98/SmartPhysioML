@@ -142,6 +142,24 @@ def test_both_reward_columns_equal_a_recomputation_and_the_discounted_formula() 
     assert DISCOUNT == 0.9
 
 
+def test_rescored_returns_charge_the_change_cost_for_executed_changes_only() -> None:
+    """INT-001 review R-5 (AUD-002 B-01 class): rescoring passes `difficulty_changed` like the runner."""
+    cost = 0.25  # [SIM] test value only
+    costly = {"costly": replace(DEFAULT_REWARD, change_cost=cost)}
+    m = session_metrics(LOG_COMPLETED, CONFIG, costly)
+    base = session_metrics(LOG_COMPLETED, CONFIG, {"costly": DEFAULT_REWARD})
+    changed = [s.executed_action is not Action.KEEP for s in LOG_COMPLETED.steps]
+    assert changed == [False, True, True, True]
+    expected = [
+        reward_for_step(s.observation, s.reward_outcome, costly["costly"], difficulty_changed=c).total
+        for s, c in zip(LOG_COMPLETED.steps, changed, strict=True)
+    ]
+    ret, disc = m.returns["costly"]
+    assert ret == pytest.approx(math.fsum(expected), abs=1e-12)
+    assert disc == pytest.approx(math.fsum(0.9**t * r for t, r in enumerate(expected)), abs=1e-12)
+    assert base.returns["costly"][0] - ret == pytest.approx(3 * cost, abs=1e-12)  # three executed changes
+
+
 def test_patient_quit_mid_session_and_zero_repetition_quit() -> None:
     m = session_metrics(LOG_QUIT_MID, CONFIG, REWARDS)
     assert (m.sets_played, m.completed, m.quit, m.first_set_quit) == (3, False, True, False)
@@ -344,7 +362,7 @@ def test_format_cell() -> None:
     assert format_cell("2.1.1") == "2.1.1"
 
 
-def test_write_csv_label_first_unix_newlines_and_unknown_columns(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_write_csv_label_first_unix_newlines_and_unknown_columns(tmp_path) -> None:
     path = tmp_path / "out.csv"
     write_csv(path, ("label", "a", "b"), [{"a": 0.5, "b": None}, {"a": 2, "b": "x"}])
     raw = path.read_bytes()

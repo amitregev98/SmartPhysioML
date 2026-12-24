@@ -109,11 +109,11 @@ class FakePatient:
 class SpyAgent(QLearningAgent):
     """A real agent that records every `learn` call (types included)."""
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+    def __init__(self, n_states: int, n_actions: int, config: QLearningConfig, exploration_rng: np.random.Generator) -> None:
+        super().__init__(n_states, n_actions, config, exploration_rng)
         self.calls: list[dict] = []
 
-    def learn(self, state, action, reward, next_state, next_mask, *, terminal, truncated) -> None:  # type: ignore[no-untyped-def]
+    def learn(self, state, action, reward, next_state, next_mask, *, terminal, truncated) -> None:
         self.calls.append(
             dict(state=state, action=action, reward=reward, next_state=next_state, next_mask=next_mask,
                  terminal=terminal, truncated=truncated)
@@ -423,13 +423,13 @@ def test_selection_masks_contain_keep_and_follow_the_mode() -> None:
 
 def test_selection_mask_rejects_a_bad_mode() -> None:
     with pytest.raises(TypeError):
-        selection_mask(START, SafetyContext(1), plain_gate(), training_config(), "permitted")  # type: ignore[arg-type]
+        selection_mask(START, SafetyContext(1), plain_gate(), training_config(), "permitted")  # pyright: ignore[reportArgumentType]  # invalid-input: a string is not a MaskMode
 
 
 # --- determinism, bounds, streams ---------------------------------------------------------------
 
 
-def train(seed: int, profile: str = "intermediate", episodes: int = 25, reward=REWARD):  # type: ignore[no-untyped-def]
+def train(seed: int, profile: str = "intermediate", episodes: int = 25, reward=REWARD):
     streams = make_streams(seed)
     agent = QLearningAgent(SPACE.size, NUMBER_OF_ACTIONS, spec_example_config(), streams.exploration)
     patient = SyntheticPatient(get_profile(profile), streams.patient)
@@ -484,7 +484,7 @@ def test_make_streams_is_a_seed_sequence_spawn_in_a_fixed_order() -> None:
 @pytest.mark.parametrize("bad, error", [(True, TypeError), (1.5, TypeError), ("1", TypeError), (-1, ValueError)])
 def test_make_streams_validates_the_seed(bad: object, error: type[Exception]) -> None:
     with pytest.raises(error):
-        make_streams(bad)  # type: ignore[arg-type]
+        make_streams(bad)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int seed must be rejected
 
 
 def test_planning_stream_is_not_used_by_q_learning_so_it_does_not_perturb_the_patient() -> None:

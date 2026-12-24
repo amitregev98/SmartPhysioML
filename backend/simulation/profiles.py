@@ -44,7 +44,7 @@ def _check_real(name: str, value: object, low: float, high: float, *, high_open:
 def _check_positive(name: str, value: object) -> None:
     """Raise unless `value` is a finite real number greater than zero."""
     _check_real(name, value, 0.0, math.inf)
-    if value == 0:  # type: ignore[operator]
+    if value == 0:
         raise ValueError(f"{name} must be > 0, got {value!r}")
 
 

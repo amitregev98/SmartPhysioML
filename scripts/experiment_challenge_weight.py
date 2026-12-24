@@ -9,6 +9,8 @@ Settings were fixed before the run. SIMULATION-ONLY, not clinical.
 Run: python scripts/experiment_challenge_weight.py   (about 10 minutes on 2 cores)
 """
 
+import argparse
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 import importlib.util
 import json
@@ -18,6 +20,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from experiments.console import use_utf8_output  # noqa: E402
 
 CHALLENGE_WEIGHT = 3.0
 SEEDS = (2026, 11, 12)
@@ -51,7 +55,16 @@ def _run(job: tuple[int, int]) -> dict[str, object]:
     return {"seed": seed, "sessions": 6 * sessions, "overall": overall, "profiles": results}
 
 
-def main() -> None:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Command-line options (none besides `--help`, which exits without running anything; B-05)."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the experiment and write `results/challenge_weight_experiment.json`."""
+    use_utf8_output()
+    parse_args(argv)
     jobs = [(seed, sessions) for sessions in SESSIONS for seed in SEEDS]
     with ProcessPoolExecutor(max_workers=2) as pool:
         runs = list(pool.map(_run, jobs))

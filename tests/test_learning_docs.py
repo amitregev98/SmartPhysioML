@@ -89,6 +89,11 @@ JOURNAL_ENTRY_ORDER = (
     "DEV-008",
     "EDU-002",
     "DOC-001",
+    "RES-003",
+    "INT-001",
+    "ALG-001",
+    "ALG-002",
+    "ALG-003",
 )
 
 JOURNAL_SUBSECTIONS = (
@@ -933,7 +938,7 @@ def journal_entries(text: str) -> dict[str, str]:
 
 
 def test_journal_entries() -> None:
-    """The 14 entries exist in order; each full entry has the 13 fixed subsections in order, none empty."""
+    """The listed entries (14 plus RES-003) exist in order; each full entry has the 13 fixed subsections in order, none empty."""
     text = read(LEARNING / "DEVELOPMENT_JOURNAL.md")
     entry_ids = [match.group(1) for title in headings(text, 2) if (match := re.match(r"^([A-Z]{3}-\d{3}B?):", title))]
     assert tuple(entry_ids) == JOURNAL_ENTRY_ORDER

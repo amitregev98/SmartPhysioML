@@ -43,12 +43,12 @@ def test_non_keep_actions_cover_each_dimension_and_direction_once() -> None:
     expected = {(d, delta) for d in Dimension for delta in (+1, -1)}
     assert all(e is not None for e in effects)
     assert len(effects) == 6
-    assert set(effects) == expected  # type: ignore[arg-type]
+    assert set(effects) == expected
 
 
 def test_action_effect_rejects_non_actions() -> None:
     with pytest.raises(TypeError):
-        action_effect(3)  # type: ignore[arg-type]
+        action_effect(3)  # pyright: ignore[reportArgumentType]  # invalid-input: a plain int is not an Action
 
 
 @pytest.mark.parametrize(

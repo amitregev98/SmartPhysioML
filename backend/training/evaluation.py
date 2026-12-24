@@ -26,6 +26,7 @@ be in its next session (`profile_at_session`): after c training sessions its ses
 is n = c.
 """
 
+from collections.abc import Sequence
 from typing import Protocol
 
 import numpy as np
@@ -33,7 +34,6 @@ import numpy as np
 from backend.core.actions import Action
 from backend.core.difficulty import DifficultyState
 from backend.core.transitions import apply_action
-from backend.reward import reward_for_step
 from backend.rl.episode import make_transition
 from backend.rl.q_learning import QLearningAgent
 from backend.rl.spaces import StateSpace, action_at
@@ -41,6 +41,7 @@ from backend.safety.constraints import SafetyContext
 from backend.safety.gate import SafetyGate
 from backend.simulation.patient import SyntheticPatient
 from backend.simulation.profiles import PatientProfile, profile_at_session
+from backend.training.reward_dispatch import advance_reference, initial_reference, step_reward
 from backend.training.runner import (
     EpisodeLog,
     SessionPatient,
@@ -127,9 +128,12 @@ def run_policy_episode(
         return EpisodeLog(episode=episode, first_set_quit=True, steps=())
 
     last_observation: object = first.observation
+    last_accuracy = first.observation.target_accuracy
+    reference = initial_reference(config, first.observation)
     steps: list[StepRecord] = []
     for t in range(1, n_sets):
-        context = SafetyContext(completed_sets=t)
+        # The accuracy of the set just played reaches the gate (D-048, D-055; AUD-002 B-02).
+        context = SafetyContext(completed_sets=t, last_target_accuracy=last_accuracy)
         mask = selection_mask(state, context, gate, config, config.mask_mode)
         state_index = space.index_of(state)
 
@@ -150,7 +154,15 @@ def run_policy_episode(
             safety_stop=False,
         )
         outcome = reward_outcome_of(transition)
-        reward = reward_for_step(observation, outcome, config.reward).total
+        reward = step_reward(
+            config,
+            observation=observation,
+            outcome=outcome,
+            state=state,
+            next_state=next_state,
+            reference=reference,
+            difficulty_changed=executed is not Action.KEEP,  # D-050 change cost (AUD-002 B-01)
+        )
         steps.append(
             StepRecord(
                 episode=episode,
@@ -173,8 +185,10 @@ def run_policy_episode(
         )
         if transition.ends_episode:
             break
+        reference = advance_reference(config, reference, observation)
         state = next_state
         last_observation = observation
+        last_accuracy = observation.target_accuracy
     return EpisodeLog(episode=episode, first_set_quit=False, steps=tuple(steps))
 
 
@@ -228,17 +242,35 @@ def greedy_path(
     config: TrainingConfig,
     gate: SafetyGate,
     space: StateSpace,
+    *,
+    last_target_accuracies: Sequence[float | None] | None = None,
 ) -> tuple[DifficultyState, ...]:
     """The N states of the greedy difficulty path from the initial state (difficulty only, no patient).
 
     Under Model A the greedy policy depends on the state only and transitions are
-    deterministic, so a frozen policy plays this same difficulty sequence in every session
-    that is not cut short by a quit.
+    deterministic, so with a gate whose permitted actions do not depend on the accuracy (the
+    default: level bounds only) a frozen policy plays this same difficulty sequence in every
+    session that is not cut short by a quit. With the accuracy guards (D-048, D-055) the mask,
+    and therefore the greedy action, depends on the accuracy of the set just played, so the
+    sequence can differ between sessions (ALG-001 F-18).
+
+    No patient is played, so no set accuracy exists. `last_target_accuracies[t - 1]` is the
+    accuracy given to the safety context at decision t (the accuracy of set t); it must hold
+    at least N - 1 values. With None (the default) every context carries no accuracy, so
+    accuracy-based constraints (D-048, D-055) permit everything: the path then describes the
+    gate WITHOUT those guards (INT-001, AUD-002 B-02; state it when reporting such a path).
     """
+    n_decisions = config.sets_per_session - 1
+    if last_target_accuracies is not None and len(last_target_accuracies) < n_decisions:
+        raise ValueError(
+            f"last_target_accuracies needs at least {n_decisions} values, got {len(last_target_accuracies)}"
+        )
     state = config.initial_state
     path = [state]
     for t in range(1, config.sets_per_session):
-        mask = selection_mask(state, SafetyContext(completed_sets=t), gate, config, config.mask_mode)
+        accuracy = None if last_target_accuracies is None else last_target_accuracies[t - 1]
+        context = SafetyContext(completed_sets=t, last_target_accuracy=accuracy)
+        mask = selection_mask(state, context, gate, config, config.mask_mode)
         action = action_at(agent.greedy_action(space.index_of(state), mask))
         state = apply_action(state, action, config.difficulty)
         path.append(state)

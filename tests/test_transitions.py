@@ -41,7 +41,9 @@ def test_valid_action_transitions_satisfy_invariants(counts: tuple[int, int, int
                 continue
             differences = [new - old for new, old in zip(new_state.as_tuple(), state.as_tuple())]
             assert sorted(abs(d) for d in differences) == [0, 0, 1]  # one coordinate, one level
-            dimension, level_change = action_effect(action)  # type: ignore[misc]
+            effect = action_effect(action)
+            assert effect is not None  # KEEP was skipped above
+            dimension, level_change = effect
             assert new_state.level(dimension) - state.level(dimension) == level_change
 
 
@@ -132,7 +134,7 @@ def test_non_actions_raise_type_error(bad_action: object) -> None:
     state = DifficultyState(1, 1, 1)
     for function in (is_valid_action, apply_action):
         with pytest.raises(TypeError):
-            function(state, bad_action, config)  # type: ignore[arg-type]
+            function(state, bad_action, config)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-Action must be rejected
 
 
 def test_bad_state_is_a_caller_error_not_an_invalid_action() -> None:
@@ -147,4 +149,4 @@ def test_bad_state_is_a_caller_error_not_an_invalid_action() -> None:
             call()
         assert not isinstance(error.value, InvalidActionError)
     with pytest.raises(TypeError):
-        apply_action((0, 0, 0), Action.KEEP, config)  # type: ignore[arg-type]
+        apply_action((0, 0, 0), Action.KEEP, config)  # pyright: ignore[reportArgumentType]  # invalid-input: a plain tuple is not a DifficultyState

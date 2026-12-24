@@ -1,6 +1,9 @@
 # MDP Design (Model A original, Model B experimental)
 
 **Status:** reviewed in RES-002 (2026-12-04). Nothing here is implemented yet.
+(INT-001 note: that sentence describes the RES-002 review; Model A, the reward, the safety gate,
+Q-Learning/Dyna-Q and a performance-level Model B have been implemented since, see the
+"INT-001 note" paragraphs in §4, §8, §10 and §12. Decision statuses are unchanged.)
 Every item is labelled; unlabelled text is connective prose only. Decisions
 D-020 to D-027 in `DECISIONS.md` are **Proposed**, not approved.
 
@@ -108,7 +111,13 @@ configuration*, not a patient condition [PROP, analysis].
     s = (i_angle, i_zone, i_reps, p),   p a discretised proxy
 
 Model B appears in neither spec version; it comes from the DEV-001 brief and
-NotebookLM §7. It stays experimental and is not implemented in this milestone.
+NotebookLM §7. It stays experimental. **Status update (INT-001, B-03):** a Model B
+variant with p = the performance level of the last set's target accuracy (LOW < 0.6
+<= MEDIUM < 0.9 <= HIGH, [SIM] thresholds; None counts as LOW) is implemented for the
+web app: `backend/core/performance.py`, `backend/rl/model_b.py` (180 states,
+index_B = index_A * 3 + p), `backend/training/model_b_runner.py` (D-047, **Proposed**,
+not approved). The choice of proxy stays open (Q-3); the fatigue/pain proxies below are
+not implemented.
 Candidate proxies: fatigue, recent performance, pain/discomfort report; the
 choice is [APPROVAL] (Q-3). Evidence notes:
 - Tsiakas uses pain (detected and self-reported), not fatigue (Tsiakas §4.2,
@@ -153,9 +162,16 @@ DECREASE_ZONE=4, INCREASE_REPS=5, DECREASE_REPS=6; an int is not an action),
 5-tuple {S, A, R, T, gamma} (Tsiakas §3, p.2) [EVID].
 
 - Under Model A the next difficulty is a deterministic function f(s, a): KEEP
-  gives s; (d, delta) replaces i_d by i_d + delta [PROP, analysis]. The
-  stochastic part of P(s' | s, a) is only whether the episode ends; performance
+  gives s; (d, delta) replaces i_d by i_d + delta [PROP, analysis]. Under Model A
+  the stochastic part of P(s' | s, a) is only whether the episode ends; performance
   enters through the reward, not the state.
+- Under Model B (D-047, Proposed; ALG-001 F-22, ALG-001A R-10) the state is (d, p) and
+  P((d', p') | (d, p), a) = 1[d' = f(d, a)] * P(p' | d', hidden), where p' is the
+  performance level of the set played at d' and "hidden" is the within-session fatigue,
+  the session's capacity, the set index and the patient profile. The difficulty part
+  stays deterministic; the performance part is stochastic and depends on variables that
+  are not in the state, so Model B is still not Markov with respect to the simulator
+  (ALG-001 measurements, see "ALG-001 validation note" in §7).
 - Spec §4.4.4 says transitions "are determined according to the user's performance
   ... and the reward" [REQ], which mixes the policy with the dynamics. Proposal:
   keep the deterministic difficulty transition separate from the stochastic
@@ -169,7 +185,9 @@ DECREASE_ZONE=4, INCREASE_REPS=5, DECREASE_REPS=6; an int is not an action),
   from the agent's view (Q-6). The probability of ending, P(end | s, a), depends on
   the set number and on latent patient state (fatigue, ability). Neither is in
   Model A, so P(end | s, a) is neither stationary nor Markov under Model A. Possible
-  remedies (set index in the state, Model B) are [APPROVAL] and are not implemented.
+  remedies (set index in the state, Model B) are [APPROVAL]. The set index is not
+  implemented; the performance-level Model B of §4 (D-047, Proposed) is implemented for
+  the web agent and does not add the set index either.
   The unit test `test_same_state_and_action_can_have_different_outcomes` shows the
   outcome of the same (s, a) changing with the set number.
 
@@ -194,6 +212,40 @@ and are not part of the state (D-032, RESEARCH_NOTES "Synthetic patient model").
 
 Options: accept Model A as a documented approximation, or adopt Model B.
 Choosing is an academic-model decision [APPROVAL] (A-3 in `ADVISOR_QUESTIONS.md`).
+Model B is not a remedy for partial observability: it adds one observable summary of
+the last set, but fatigue, capacity, the set index and the profile stay hidden, so
+Model B is also an approximation of a POMDP (ALG-001A R-10, ALG-001).
+
+**ALG-001 validation note [SIM], descriptive (Proposed framing D-068).** Phase 1 of
+ALG-001 checked the formulation with exact computations on the simulator kernel
+(`experiments/mdp_validation.py`) and with tests:
+
+- Internally consistent: 326 valid Model A pairs, 978 Model B pairs, the masks, the
+  safety gate with KEEP fallback and the TD targets (terminal, truncated, D-052) behave as
+  documented (`tests/test_mdp_model_a.py`, `test_mdp_model_b.py`,
+  `test_mdp_episode_semantics.py`). Q-Learning and Dyna-Q recover the known optimum of
+  reference MDPs that satisfy the assumptions (`tests/test_reference_mdp_learning.py`).
+- Not Markov with respect to the simulator (exact, `tests/test_mdp_markov_property.py`):
+  the next-set outcome of the same (d, KEEP) changes with the set index (total variation
+  0.614 between set 2 and set 5, `fatigue_sensitive`), with the difficulty history
+  (0.44), and across sessions for `gradually_improving` (0.91). At the D-052 session
+  boundary, the set after the boundary state is distributed differently from a fresh
+  session's first set: with sigma_day = 0, the next set at the carried fatigue
+  (1 - rho) F_end differs from a set at F = 0 by TV 0.644 (`fatigue_sensitive`) and
+  0.077 (`intermediate`). The direct test of the bootstrap state itself (p_N of the last
+  set versus p_1 of the next session) is ALG-001A's: TV 0.605 (`fatigue_sensitive`) and
+  0.068-0.110 for the other profiles. A reference MDP with time aliasing (R3) shows by
+  enumeration that a stationary policy on such a state can be strictly suboptimal.
+- Classification [PROP, D-068]: Model A and Model B are approximations of a POMDP with a
+  time-dependent termination and reward and non-stationary sessions. On aliased states,
+  tabular TD learning can at best reach a fixed point that depends on the visitation
+  distribution (for a fixed behaviour policy); convergence under changing epsilon-greedy
+  behaviour was not studied in Phase 1. Adding the set index, a fatigue proxy or history
+  features is a research proposal (D-070); ALG-001 Cycle 2 measures them in an isolated
+  experiment (D-075).
+- Pre-training course boundary (F-9, D-073 Proposed): under D-052 the last completed
+  session of each pre-training course bootstraps although that patient never continues.
+  Documented, not fixed (a fix needs a regenerated prior).
 
 ## 8. Episodes and terminal states
 
@@ -239,6 +291,14 @@ Choosing is an academic-model decision [APPROVAL] (A-3 in `ADVISOR_QUESTIONS.md`
   simulation; real use [APPROVAL].
 - R-11: the Q-table persists per patient [REQ, interpreted: Spec §4.5, NFR5].
   Whether difficulty carries over between sessions is open [APPROVAL] (Q-5).
+- Web-agent option D-052 (**Proposed**, INT-001 note): with
+  `run_episode_model_b(..., continue_across_sessions=True)` the last learning step of a
+  COMPLETED session is not terminal; it bootstraps (truncated) from the state after the
+  last set, because the next session continues from that level (D-051). This changes the
+  D-023 terminal semantics for the web agent only; quitting stays terminal. Limitation:
+  the bootstrap state (difficulty, level of the last set) is not exactly the next
+  session's first decision state (level of a fresh set 1), so the target approximates
+  the continuation value (AUD-002 S-1).
 
 ## 9. Performance observations
 
@@ -318,6 +378,16 @@ completed sets (yes); too hard gives r < 0 only on a patient quit (a completed h
 scores at least w_c > 0); **too easy gives r near 0 is not implemented**: it needs an
 approved reference (an effort signal, a success band or a level; Q-4, A-13, P-16).
 
+Opt-in reward options of the web agent (D-050, **Proposed**; INT-001 note, defaults
+unchanged): `ChallengeShapingConfig.floor` in [-1, 0] lets the challenge score go
+negative below the band ("too hard"), `ramp_high` sets a separate ramp above it ("too
+easy"), and `RewardConfig.change_cost` >= 0 is subtracted on every step whose EXECUTED
+action is not KEEP (`reward_for_step(..., difficulty_changed=)`). Since INT-001 (AUD-002
+B-01) the Model A runner, the frozen evaluation and the Model B runner all pass
+`difficulty_changed`. The web agent's "spec" reward uses floor -1, ramp_high 0.1, change
+cost 0.25 and accuracy weight 0; all [SIM]. Experimental reward strategies C1-C4 (D-063,
+D-064, Proposed) sit next to the default and are not used unless selected.
+
 Easy-bias (measured, descriptive, `experiments/reward_curves.py`, RESEARCH_NOTES §8): on
 the simulator the default reward is highest at the easiest demo setting for all six
 profiles. This is the Spec §4.8 III risk made concrete and must be read together with any
@@ -361,7 +431,8 @@ real patients only behind the safety layer [APPROVAL] (Q-8).
   proposed or executed action is open (Q-6).
 
 **Implementation (DEV-003).** New package `backend/safety/` (imports only
-`backend.core`): `constraints.py` has `SafetyContext` (only `completed_sets`),
+`backend.core`): `constraints.py` has `SafetyContext` (`completed_sets`; since
+INT-001 also the optional `last_target_accuracy`, see below),
 the `SafetyConstraint` protocol and the example `LevelRangeConstraint`
 (SIMULATION-ONLY, not a clinical limit); `gate.py` has `SafetyGate`,
 `SafetyDecision`, `FALLBACK_ACTION` (KEEP) and `SafetyConfigurationError`.
@@ -370,6 +441,20 @@ KEEP, otherwise the gate raises (fail closed); an invalid proposal raises
 `InvalidActionError` (an agent bug); a valid but not permitted proposal is replaced
 by KEEP and the rejecting constraint names are recorded. Forcing a decrease or
 stopping a session from the gate is deferred and needs clinical approval.
+
+**Accuracy-based direction guards (D-048, D-055, Proposed; INT-001 note).**
+`SafetyContext` has an optional `last_target_accuracy` (the observable hit rate of the set
+just played; None = not provided, and the guards then permit everything).
+`NoHarderAfterLowAccuracyConstraint(0.6)` removes every harder action after a set below
+the threshold; `NoEasierAfterHighAccuracyConstraint(0.9)` removes every easier action
+after a set at or above it; KEEP always stays permitted. Thresholds are [SIM], equal to
+the Model B levels, not clinical. Since INT-001 (AUD-002 B-02) all runners (Model A
+`run_episode`, frozen `run_policy_episode`, Model B) pass the accuracy, so a guarded gate
+is never silently inert; `greedy_path` takes optional accuracies. Under Model A the mask
+of a guarded gate then depends on the last accuracy, which is not in the Model A state.
+Under Model B with guard thresholds equal to the performance thresholds the mask is a
+function of (d, p) only when the accuracy is not None; since ALG-001 (D-071, Proposed)
+the Python Model B runner raises `ValueError` for a completed set without an accuracy.
 
 ## 13. Learning algorithms
 
@@ -422,6 +507,18 @@ stopping a session from the gate is deferred and needs clinical approval.
   - Planning samples uniformly from observed pairs with the separate planning stream of
     `make_streams`; unobserved pairs keep exactly Q0. With n = 0 the agent equals Q-Learning
     exactly, at agent level and runner level. n = 100 is an experimental value, not an optimum.
+- Convergence assumptions (ALG-002, D-079 Proposed; full analysis in
+  `workflow/tasks/ALG-002/IMPLEMENTATION.md`, transferred to `ALGORITHM_AUDIT.md` Part 2):
+  - The tabular convergence result needs (A1) a finite stationary MDP with bounded reward variance,
+    (A2) every permitted pair updated infinitely often, (A3) Robbins–Monro step sizes per pair, (A4)
+    γ < 1. Its source is not in `references/`; Kaelbling, Littman & Moore (1996), listed in the
+    specification, is only the candidate source (citation to be verified by the owner).
+  - α = 0.1 is constant, so (A3) fails: deterministic MDPs still converge (measured on E1, error
+    < 1e-11), stochastic ones only to a neighbourhood whose width scales like √α (measured on E2/E3).
+  - ε_k = 0.9·0.9999^k sums to 9000, so the schedule is not GLIE; the app's constant 0.05 explores
+    forever but is not greedy in the limit. Q-Learning is off-policy, so only (A2) matters for Q*.
+  - The simulator and the app violate (A1) in the state the agent sees (D-068). No theoretical
+    convergence claim is made for them; only empirical stability is reported.
 
 ## 14. Open questions
 

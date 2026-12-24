@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from backend.rl.q_learning import QLearningAgent, spec_example_config
+from backend.training import TrainingStreams
 from experiments import train_agent
 from experiments.train_agent import main
 
@@ -98,9 +99,9 @@ def test_a_new_agent_can_be_registered_without_changing_the_demo(
     """DEV-007 adds an entry to AGENT_BUILDERS; nothing else in the demo has to change."""
     calls = []
 
-    def build(n_states: int, n_actions: int, streams: object) -> QLearningAgent:
+    def build(n_states: int, n_actions: int, streams: TrainingStreams) -> QLearningAgent:
         calls.append((n_states, n_actions))
-        return QLearningAgent(n_states, n_actions, spec_example_config(), streams.exploration)  # type: ignore[attr-defined]
+        return QLearningAgent(n_states, n_actions, spec_example_config(), streams.exploration)
 
     monkeypatch.setitem(train_agent.AGENT_BUILDERS, "another-agent", build)
     out = run_demo(capsys, "--agent", "another-agent", "--episodes", "5")

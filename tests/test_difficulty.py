@@ -28,7 +28,7 @@ def test_state_has_exactly_the_three_level_fields() -> None:
 def test_state_is_immutable() -> None:
     state = DifficultyState(1, 2, 3)
     with pytest.raises(dataclasses.FrozenInstanceError):
-        state.target_angle_level = 0  # type: ignore[misc]
+        state.target_angle_level = 0  # pyright: ignore[reportAttributeAccessIssue]  # invalid-input: assigning to a frozen dataclass field must raise
 
 
 def test_state_is_hashable_and_equal_by_value() -> None:
@@ -43,7 +43,7 @@ def test_state_rejects_non_int_levels(field_index: int, bad_value: object) -> No
     levels: list[object] = [0, 0, 0]
     levels[field_index] = bad_value
     with pytest.raises(TypeError):
-        DifficultyState(*levels)  # type: ignore[arg-type]
+        DifficultyState(*levels)  # pyright: ignore[reportArgumentType]  # invalid-input: non-int levels must be rejected
 
 
 @pytest.mark.parametrize("field_index", [0, 1, 2])
@@ -62,7 +62,7 @@ def test_with_level_returns_new_validated_state() -> None:
     with pytest.raises(ValueError):
         state.with_level(Dimension.REPETITIONS, -1)
     with pytest.raises(TypeError):
-        state.with_level(Dimension.REPETITIONS, 1.5)  # type: ignore[arg-type]
+        state.with_level(Dimension.REPETITIONS, 1.5)  # pyright: ignore[reportArgumentType]  # invalid-input: a float level must be rejected
 
 
 def test_level_and_as_tuple() -> None:
@@ -84,7 +84,7 @@ def test_harder_direction_matches_specification_and_is_read_only() -> None:
     assert HARDER_DIRECTION[Dimension.TARGET_ZONE] == -1
     assert HARDER_DIRECTION[Dimension.REPETITIONS] == +1
     with pytest.raises(TypeError):
-        HARDER_DIRECTION[Dimension.TARGET_ANGLE] = -1  # type: ignore[index]
+        HARDER_DIRECTION[Dimension.TARGET_ANGLE] = -1  # pyright: ignore[reportIndexIssue]  # invalid-input: the read-only mapping must reject item assignment
 
 
 # ---- ExerciseSettings ----
@@ -101,7 +101,7 @@ def test_settings_store_floats_and_validate() -> None:
     with pytest.raises(ValueError):
         ExerciseSettings(90, 10, 0)
     with pytest.raises(TypeError):
-        ExerciseSettings(90, 10, True)  # type: ignore[arg-type]
+        ExerciseSettings(90, 10, True)
 
 
 # ---- DifficultyConfig validation ----
@@ -114,7 +114,7 @@ def make_config(**overrides: object) -> DifficultyConfig:
         "repetition_counts": (1, 2),
     }
     values.update(overrides)
-    return DifficultyConfig(**values)  # type: ignore[arg-type]
+    return DifficultyConfig(**values)  # pyright: ignore[reportArgumentType]  # analyzer-limit: keyword unpacking of a dict[str, object] cannot be typed per field; the helper builds invalid configs on purpose
 
 
 @pytest.mark.parametrize("field", ["target_angles_deg", "target_zone_tolerances_deg", "repetition_counts"])
@@ -160,7 +160,7 @@ def test_config_converts_lists_to_tuples() -> None:
 def test_config_is_immutable() -> None:
     config = make_config()
     with pytest.raises(dataclasses.FrozenInstanceError):
-        config.repetition_counts = (1,)  # type: ignore[misc]
+        config.repetition_counts = (1,)  # pyright: ignore[reportAttributeAccessIssue]  # invalid-input: assigning to a frozen dataclass field must raise
 
 
 # ---- State validation against a config ----
@@ -181,7 +181,7 @@ def test_validate_state_accepts_last_level_and_rejects_one_beyond(dimension: Dim
 
 def test_validate_state_rejects_non_state() -> None:
     with pytest.raises(TypeError):
-        simulation_example_config().validate_state((0, 0, 0))  # type: ignore[arg-type]
+        simulation_example_config().validate_state((0, 0, 0))  # pyright: ignore[reportArgumentType]  # invalid-input: a plain tuple is not a DifficultyState
 
 
 def test_settings_for_corners_and_middle_state() -> None:

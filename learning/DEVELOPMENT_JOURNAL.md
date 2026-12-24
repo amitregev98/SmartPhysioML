@@ -1022,6 +1022,378 @@ D1, R1 ו-D2 הושלמו: הקוד והבדיקות מתוקנים, 0 שגיא�
 
 ---
 
+## QA-002: הערות `# type: ignore` היסטוריות (historical type suppressions)
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/QA-002/TASK.md), [PLAN](../workflow/tasks/QA-002/PLAN.md), [IMPLEMENTATION](../workflow/tasks/QA-002/IMPLEMENTATION.md), [REVIEW](../workflow/tasks/QA-002/REVIEW.md), [המלאי המלא](../docs/QA_002_SUPPRESSION_INVENTORY.md) |
+| החלטה | D-062 ב-`docs/DECISIONS.md` (נקראה D-046 לפני INT-001), סטטוס **Preliminary** |
+| תאריכים | קריאת D1 ב-2026-12-07 (לפי IMPLEMENTATION); תאריכי R1 ו-D2 לא נרשמו בקבצי המשימה (לא ידוע) |
+| verdict | טרם ניתן: R2 (אימות עצמאי) טרם רץ בזמן הכתיבה (מאוחר יותר: R2 APPROVED, ראו REVIEW) |
+
+### מה היה לפני
+QA-001 הביאה את Pyright ל-0 שגיאות, אבל השאירה 108 הערות `# type: ignore[...]`. Pyright מתייחס לכל הערה כזו כהתעלמות מכל השורה (הקוד בסוגריים הוא מ-mypy ואינו משמעותי לו), ולכן כל שגיאה עתידית בשורות האלה הייתה נעלמת בשקט.
+
+### הבעיה
+ה-audit הראה ש-108 ההערות הסתירו 117 אבחנות (diagnostics) על 89 שורות, ו-19 הערות לא הסתירו כלום. נדרש לסווג כל אבחנה ולהחליט: לתקן בטיפוסים, או להשאיר הערה צרה ומנומקת.
+
+### העיצוב
+- **ייצור (26 אבחנות, אפס הערות בסוף):** `TypeGuard[int]` ב-`_is_plain_int` (`q_learning.py`), פונקציית עזר `_require_int` ב-`episode.py` (אותה הודעת `TypeError`, אותו סדר בדיקות), בדיקת `None` ב-`baselines.py` (נתיב שלא ניתן להגיע אליו), ופונקציות `_as_int` / `_as_float` ב-`run_experiments.py` כי תאי השורות הם `dict[str, object]`. אין `Any` ואין `cast`.
+- **בדיקות:** 16 אבחנות תוקנו בטיפוסים (assert צר, חתימה מפורשת לתוצאות דמה (test double), פרמטר מוער). 75 אבחנות הן מכוונות (קלט לא תקין בתוך `pytest.raises`, שינוי של dataclass קפוא, הפרת פרוטוקול מכוונת) והמשפט נשאר בדיוק כמו שהיה, עם הערה בצורה `# pyright: ignore[<rule>]  # <tag>: <reason>`. התגיות: `invalid-input`, `test-double`, `numpy-stub`, `analyzer-limit`.
+- **מבחן מדיניות:** `tests/test_type_suppression_policy.py` קורא רק הערות (באמצעות `tokenize`, כך שמחרוזות לא נתפסות) ודוחה `type: ignore`, כל התעלמות של Pyright בקוד ייצור, התעלמות בלי רשימת כללים או בלי תגית ונימוק, והנחיית Pyright ברמת קובץ.
+
+### קבצים ולמה
+`backend/rl/q_learning.py`, `backend/rl/episode.py`, `backend/training/baselines.py`, `experiments/run_experiments.py` (טיפוסים בלבד); 18 קבצי בדיקות של ה-developer; 6 קבצי בדיקות של ה-reviewer (R1: המרת הערות בלבד); `docs/QA_002_SUPPRESSION_INVENTORY.md` (117 שורות, מלאי מלא); `docs/DECISIONS.md` (D-062).
+
+### חלופות שנדחו
+להשאיר הערות כלליות (מסתירות באגים עתידיים); `Any` או `cast` (מסתירים את הטיפוס); TypedDict או dataclass לשורות הניסוי (משנה את חוזה כתיבת ה-CSV); הנחיה `# pyright: basic` ברמת קובץ (מסתירה שגיאות אמיתיות); שמירת סקריפט ה-audit ב-repo (נדחה לשלב 10).
+
+### זרימת נתונים והרצה
+אין שינוי בזרימת הנתונים: אותם נוסחאות, seeds ותוצאות. פלטי הניסויים הושוו לבסיס (SHA-256 אחרי נרמול סוף שורה ושורות זמן ריצה) ללא הבדל. בדיקה: `.venv\Scripts\python.exe -m pyright` (0 שגיאות), `.venv\Scripts\python.exe -m pytest tests/test_type_suppression_policy.py`.
+
+### בדיקות
+מבחן המדיניות מוסיף 14 בדיקות (בדיקת העץ כולו, מקרה חיובי, 12 מקרים שליליים); בדיקות ה-`run_experiments` קיבלו 3 בדיקות לפונקציות העזר ב-D1. ה-audit בלי הערות (strip-all) מציג בדיוק 77 אבחנות על 64 שורות, כולן ב-`tests/`, וה-audit למציאת הערות מיותרות מציג 0.
+
+### מגבלות
+חלק מהנתיבים בלתי נגישים היום וזורקים עכשיו `TypeError` (D-062, Preliminary, ממתין לסקירת הבעלים). הניסוי המלא בגודל ברירת המחדל לא הורץ מחדש. המבחן בודק את צורת ההערות, לא שהאבחנה עדיין קיימת; לכך משמש ה-audit.
+
+### היכן נעצרנו ומה הבא
+D1, R1 ו-D2 הושלמו; נותרו R2 (אימות עצמאי) וסגירת ה-Orchestrator. המשימה הבאה (DEV-009 ואילך) לא התחילה כחלק מ-QA-002.
+
+---
+
+## RES-003: מחקר על פונקציית התגמול (reward function research)
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/RES-003/TASK.md), [PLAN](../workflow/tasks/RES-003/PLAN.md), [IMPLEMENTATION](../workflow/tasks/RES-003/IMPLEMENTATION.md), [REVIEW](../workflow/tasks/RES-003/REVIEW.md), [המסמך](../docs/REWARD_RESEARCH.md) |
+| החלטה | D-063 ב-`docs/DECISIONS.md` (נקראה D-047 לפני INT-001), סטטוס **Proposed** |
+| תאריכים | 2026-12-06 עד 2026-12-07 (לפי רשומות המשימה; שעות לא ידועות) |
+| verdict | APPROVED (ראו REVIEW) |
+
+### 1. מה היה קיים לפני
+תגמול ניסיוני (DEV-005, `backend/reward/set_reward.py`): סכום של accuracy, movement quality, time ו-completion, בונוס לסיום session וקנס על quit. מדידה קודמת (RESEARCH_NOTES §8.4, EXPERIMENTS §8.2) הראתה שהתגמול מעדיף את הרמה הקלה ביותר.
+
+### 2. הבעיה שנפתרה
+להסביר מתמטית למה התגמול מעדיף קושי נמוך, ולהציע חלופות ניסיוניות (לא default) ל-DEV-009.
+
+### 3. איך תוכנן הפתרון
+משימת מחקר ותיעוד בלבד. המסמך `docs/REWARD_RESEARCH.md` נכתב סעיף אחר סעיף. כל טענה מתויגת: [LIT] (רק האפיון ו-Tsiakas 2015), [SIM] (תוצאת סימולטור), [HYP] (השערה), [CLIN] (שאלה קלינית פתוחה).
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+`docs/REWARD_RESEARCH.md` (חדש), `experiments/reward_term_analysis.py` (חדש, פלט ל-stdout בלבד), `tests/test_reward_term_analysis.py` (חדש, 10 בדיקות), `workflow/tasks/RES-003/IMPLEMENTATION.md`. קוד ה-backend לא שונה.
+
+### 5. למה נבחר המימוש
+הסקריפט הקיים `reward_curves` בודק רק 3 תאים. הסקריפט החדש בודק את כל 60 התאים של Model A, ומחשב לכל רכיב בתגמול את Spearman מול מדד הקושי D, את הבחירה החמדנית (one-step) של C1 ואת טבלת break-even של הסתברות quit.
+
+### 6. חלופות שנשקלו
+לשנות את התגמול ה-default (לא מורשה); להוסיף היסטוריה ל-state (60 x K מצבים, שינוי ארכיטקטורה, D-033); תגמול נלמד (נדחה לעתיד).
+
+### 7. החיבור לקוד הקיים
+הסקריפט משתמש רק ב-API ציבורי: `reward_for_step`, `SyntheticPatient`, `difficulty_index` (D-042). המועמדים C1-C4 צריכים מה-runner את s, הפעולה שבוצעה, s' והתצפית הקודמת (`runner.py:294-320`).
+
+### 8. זרימת הנתונים
+מצב קושי -> `settings_for` -> סט ראשון בסימולטור -> תצפית -> `reward_for_step` -> ממוצע לכל רכיב בכל תא -> טבלאות.
+
+### 9. איך להריץ ולהתנסות
+`.venv\Scripts\python.exe -m experiments.reward_term_analysis --seed 2026 --samples 200`
+
+### 10. איך נבדק
+`tests/test_reward_term_analysis.py`: דטרמיניזם, אין כתיבת קבצים, Spearman ידוע, נוסחה סגורה ל-discounted value, ו-kappa = 0 משחזר את ה-default. pyright: 0 שגיאות.
+
+### 11. מגבלות שנותרו
+רק סטים ראשונים (ללא עייפות); הממצאים תלויים בסימולטור (מעגליות: המונוטוניות בנויה בתוכו); אין בסימולטור קשר בין קושי לשיפור עתידי; כל הערכים [SIM], TBD - requires validation.
+
+### 12. היכן נעצר הפיתוח
+המסמך הושלם ואושר (APPROVED); D-063 נרשם כ-Proposed וממתין לאישור הבעלים.
+
+### 13. במה תלויה המשימה הבאה
+DEV-009 מממש את C1-C4 כאסטרטגיות ניסיוניות. HD-3 ו-HD-4 (theta_A, משקלי D, תגמול מודע-קושי) הן שאלות לבעלים ולפיזיותרפיסטית.
+
+## INT-001: שחזור העבודה המקומית של אבן דרך 3 אל main ותיקוני ה-audit
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/INT-001/TASK.md), [PLAN](../workflow/tasks/INT-001/PLAN.md), [IMPLEMENTATION](../workflow/tasks/INT-001/IMPLEMENTATION.md), [AUD-002 REVIEW](../workflow/tasks/AUD-002/REVIEW.md) |
+| החלטות | D-062 (לשעבר D-046, Preliminary), D-063 (לשעבר D-047, Proposed), D-064 (DEV-009, Proposed); הערות תיקון ל-D-048, D-050, D-055 בלי שינוי סטטוס |
+| תאריכים | 2026-12-20 (לפי TASK.md של INT-001) |
+| verdict | ממתין לסקירה (Cycle 1) |
+
+### 1. מה היה קיים לפני
+ה-PR של השותף מוזג ל-main עם אפליקציית ה-Web ב-`docs/` ועם תוספות backend: Model B (`backend/rl/model_b.py`, `backend/training/model_b_runner.py`), אפשרויות ה-reward של D-050 ומגני הדיוק D-048/D-055. העבודה המקומית של אבן דרך 3 (QA-002, RES-003 והקוד של DEV-009) לא נדחפה מעולם, ונשמרה רק בענף גיבוי וב-stash. בנוסף, מספרי ההחלטות המקומיים D-046..D-048 התנגשו במספרים של main.
+
+### 2. הבעיה שנפתרה
+(א) להחזיר את העבודה המקומית לעץ העבודה בלי לדרוס אף שינוי של main. (ב) לתת מספרים חדשים להחלטות המקומיות. (ג) לתקן את ממצאי AUD-002 שנבחרו לתיקון: ה-runner של Model A וההערכה הקפואה לא גבו את ה-change cost (B-01) ולא העבירו את הדיוק לשער הבטיחות, כך שמגנים D-048/D-055 היו "שקטים" שם (B-02); תיעוד מיושן (B-03); OverflowError במקום ValueError (B-04); סקריפטים שמריצים את כל העבודה גם על `--help` ודורסים קבצים ב-`docs/` (B-05); קריסת קידוד ב-Windows (B-06).
+
+### 3. איך תוכנן הפתרון
+שחזור קובץ-קובץ לפי טבלת השחזור של PLAN.md: קבצים ש-main לא שינה שוחזרו ביט-לביט מ-Git (בקריאה בלבד: `git show`, ואימות hash). שני קבצים ששונו בשני הצדדים מוזגו ידנית: `backend/rl/q_learning.py` (ה-TypeGuard המקומי + `load_q_table` של main) ו-`docs/DECISIONS.md` (רק תוספות). אחר כך מספור מחדש, התאמות תאימות, ותיקוני B-01..B-06 עם בדיקות רגרסיה.
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+קוד: `backend/reward/strategies.py`, `backend/training/reward_dispatch.py`, `backend/training/runner.py`, `backend/training/evaluation.py`, `backend/training/model_b_runner.py`, `backend/safety/constraints.py`, `backend/reward/set_reward.py`, `backend/rl/q_learning.py` וחמישה סקריפטים ב-`scripts/` + `scripts/analyze_trial.py`. בדיקות חדשות: `tests/test_reward_strategies.py`, `tests/test_reward_dispatch.py`, `tests/test_difficulty_index.py`, `tests/test_int001_compat.py`, `tests/test_int001_fixes.py`. תיעוד: `docs/DECISIONS.md`, `docs/MDP_DESIGN.md`, `docs/WEB_AGENT_EVALUATION.md`, `docs/QA_002_SUPPRESSION_INVENTORY.md`, `docs/README.md`. הרשימה המלאה: IMPLEMENTATION.md.
+
+### 5. למה נבחר המימוש
+שחזור ביט-לביט מבטיח שאין שינוי "בשקט" בקבצים המשוחזרים, ו-`git diff` מראה רק את עריכות INT-001. ב-B-01 ו-B-02 התיקון הוא אותו ביטוי שה-runner של Model B כבר השתמש בו (`difficulty_changed = executed is not KEEP`, והדיוק של הסט האחרון ב-`SafetyContext`), כך ששני ה-runners מתנהגים אותו דבר. עם ההגדרות הרגילות (change cost 0, שער בלי מגני דיוק) התוצאות זהות ביט-לביט, וזה נבדק בהשוואת פלטים.
+
+### 6. חלופות שנשקלו
+להשאיר את Model A בלי change cost ולתעד את חוסר העקביות (נדחה: זה פגם מול ההגדרה של D-050). לחשב מחדש את תוצאות Model A המוקלטות (נדחה כרגע: החלטת Orchestrator, רק הערה במסמך). להחליש את מבחן מדיניות ההתעלמויות כדי לקבל את הערות `type: ignore` של main (נדחה: הקוד קיבל טיפוסים במקום).
+
+### 7. החיבור לקוד הקיים
+`reward_dispatch.step_reward` מקבל עכשיו `difficulty_changed` ומעביר אותו גם לאסטרטגיות דרך `RewardContext`. האסטרטגיות כוללות רכיב שמיני, `change_cost`. ה-runner של Model B דוחה `TrainingConfig` עם אסטרטגיה. `difficulty_index` עבר ל-`backend/core/difficulty.py` ו-`experiments/analysis.py` מייצא את אותו אובייקט.
+
+### 8. זרימת הנתונים
+סט t משוחק → הדיוק שלו נכנס ל-`SafetyContext(completed_sets=t, last_target_accuracy=...)` → השער מסנן פעולות → הפעולה המבוצעת יוצרת את s' → סט t+1 משוחק → ה-reward מחושב מהתצפית שלו, עם `difficulty_changed` של הפעולה המבוצעת → הסוכן לומד מהפעולה המבוצעת (D-037).
+
+### 9. איך להריץ ולהתנסות
+`python -m experiments.train_agent --episodes 20 --reward-strategy difficulty_weighted`; `python scripts/export_web_model.py --check` (לא כותב כלום, מחזיר 1 אם קובץ שנוצר אינו מעודכן); `python scripts/pretrain_web_agent.py --help` (מדפיס עזרה בלבד).
+
+### 10. איך נבדק
+חבילת הבדיקות המלאה, `node docs/tests/logic.test.mjs`, Pyright (18 → 10 שגיאות, כולן ב-`scripts/`), חבילת pytest המלאה (2357 עברו ב-Cycle 1, 2412 ב-Cycle 2), והשוואה ביט-לביט של פלטי ברירת המחדל (demo, reward_curves, train_agent, run_experiments --quick) מול main לפני השינוי: זהים פרט לשורות זמן ונתיב. בדיקות רגרסיה לכל אחד מ-B-01..B-06, כולל בקרה שלילית שמראה שבלי המגן הפעולה אכן נעשית קשה יותר.
+
+### 11. מגבלות שנותרו
+מספרי Model A ב-`docs/WEB_AGENT_EVALUATION.md` וב-`docs/js/model/dyna_q_prior.json` הופקו בלי change cost (מסומן במסמך). DEV-009 עדיין IN PROGRESS: חלק מקריטריוני הקבלה שלו פתוחים. כל המקדמים [SIM], TBD - requires validation.
+
+### 12. היכן נעצר הפיתוח
+Cycle 1 של INT-001 הסתיים אצל ה-developer, וה-reviewer החזיר CHANGES_REQUIRED. Cycle 2 (באותו יום, 2026-12-20) תיקן את הממצאים:
+- **R-3:** שני מספרי החלטה ישנים ב-CURRENT_STATE.
+- **R-4:** `--help` של `evaluate_web_agent.py` קרס עם UnicodeEncodeError כשה-stdout הוא pipe בקידוד ישן של Windows. כל כלי ה-CLI ב-`scripts/` וב-`experiments/` עוברים עכשיו ל-UTF-8 לפני כל פלט, דרך `experiments/console.py`; שני סקריפטים שלא מייבאים מהמאגר קיבלו עותק קטן של אותה פונקציה.
+- **R-5:** החישוב מחדש של התגמול ב-`experiments/analysis.py` מעביר עכשיו `difficulty_changed`, כמו ה-runner. פלטי ברירת המחדל לא השתנו.
+- **R-2 של INT-001W:** `docs/js/export.js` לא נופל על סשן שמור שה-`setResults` שלו אינו מערך.
+- **R-3 של INT-001W:** הערה ב-DECISIONS על End מוקדם אחרי סט מלא.
+
+AMIT.md נכתב על ידי ה-Orchestrator.
+
+### 13. במה תלויה המשימה הבאה
+סקירת INT-001, אחר כך השלמת DEV-009 (מחזור סקירה מלא), ואז DEV-010..DEV-014 עם המספרים השמורים D-065..D-067.
+
+## ALG-001: אימות אלגוריתמי, שלב 1 — אימות ה-MDP
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/ALG-001/TASK.md), [PLAN](../workflow/tasks/ALG-001/PLAN.md), [IMPLEMENTATION](../workflow/tasks/ALG-001/IMPLEMENTATION.md), [ALG-001A REVIEW](../workflow/tasks/ALG-001A/REVIEW.md) |
+| החלטות | D-068..D-075 (כולן Proposed; D-075 ב-Cycle 2); הערת טקסט על D-047 סעיף 2 (F-24) בלי שינוי סטטוס |
+| תאריכים | 2026-12-20 (לפי TASK.md של ALG-001; ריצת הניסוי של Cycle 2 לפי `timing.csv`: 21:14-21:33) |
+| verdict | Cycle 1: CHANGES_REQUIRED (REVIEW.md); Cycle 2 ממתין לסקירה |
+
+### 1. מה היה קיים לפני
+שני מודלים של MDP: Model A (מצב = רמת קושי בלבד, 60 מצבים) ו-Model B (רמת קושי + רמת ביצוע p של הסט האחרון, 180 מצבים), Q-Learning ו-Dyna-Q, שער בטיחות עם מגני דיוק (D-048, D-055), וסימולטור מטופלים. ה-MDP תואר ב-`docs/MDP_DESIGN.md`, אבל אף בדיקה לא הוכיחה מתמטית שהוא עקבי, ולא נמדד עד כמה הוא Markov.
+
+### 2. הבעיה שנפתרה
+הבעלים ביקש לשחזר את ה-MDP המלא (S, A, P, R, γ, התפלגות התחלתית, מצבים סופיים, בטיחות), לבדוק את תכונת Markov, לאמת את מודל המעברים, לכתוב בדיקות מתמטיות ומודלי ייחוס עם פתרון ידוע, לתקן באגים שאושרו ולתעד מגבלות. השאלות: האם הניסוח מתאים, איזה מידע חסר, האם הסוכן יכול ללמוד מדיניות טובה מהמצבים האלה, ואילו מגבלות נשארות.
+
+### 3. איך תוכנן הפתרון
+קודם נבנה kernel מדויק של הסימולטור: לכל חזרה הסתברות פרישה q_k והסתברות פגיעה h_k, עייפות דטרמיניסטית בהינתן השלמה, ומספר הפגיעות מתפלג Poisson-binomial. בעזרתו מחשבים בדיוק (בלי דגימה) את ההתפלגות של תוצאת הסט. כל הספים בבדיקות נגזרו מה-kernel המדויק ולא מהרצה. אחר כך: בדיקות דטרמיניסטיות למרחב המצבים והפעולות, בדיקות סטטיסטיות עם seed קבוע (4 סיגמה ו-chi-square), בדיקות aliasing, וארבעה MDP ייחוס (R1-R4) שנפתרים ב-value iteration ומשווים אליהם את הסוכן.
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+חדש: `experiments/mdp_validation.py` (CLI אופציונלי), ושבעה קבצי בדיקות: `tests/test_mdp_model_a.py`, `tests/test_mdp_model_b.py`, `tests/test_mdp_reference_kernel.py`, `tests/test_mdp_markov_property.py`, `tests/test_mdp_episode_semantics.py`, `tests/test_reference_mdp_learning.py`, `tests/test_mdp_python_js_consistency.py`. שונה: `backend/training/model_b_runner.py` (בדיקת קלט D-071 ו-docstrings), docstrings בלבד ב-`backend/training/evaluation.py`, `backend/core/difficulty.py`, `backend/rl/episode.py`, הערה בלבד ב-`docs/js/reward.js`, `docs/MDP_DESIGN.md`, `docs/DECISIONS.md`, ו-`tests/test_cli_console_encoding.py`.
+
+### 5. למה נבחר המימוש
+kernel מדויק נותן הוכחה ולא הערכה: אם שתי התפלגויות שונות בחישוב מדויק, אין צורך בסבלנות סטטיסטית. בדיקות מול הסימולטור האמיתי מוודאות שה-kernel עצמו נכון. מודלי ייחוס עם פתרון ידוע מבדילים בין "הקוד שגוי" לבין "הבעיה קשה": אם הסוכן מוצא את האופטימום ב-MDP אמיתי, אז חריגה בבעיה שלנו נובעת מהמודל ולא מהמימוש.
+
+### 6. חלופות שנשקלו
+רק סימולציית Monte Carlo (נדחה: ספים שנקבעים מהרצה שבירים). הוספת אינדקס הסט למצב כבר עכשיו (נדחה: שינוי של ה-MDP של הייצור דורש אישור אקדמי; נרשם כהצעה ב-D-070, והניסוי E-2 לא הורץ לפי D-069). תיקון F-9 (גבול הקורס באימון המוקדם) כבר עכשיו (נדחה: דורש יצירה מחדש של ה-prior, D-073).
+
+### 7. החיבור לקוד הקיים
+הבדיקות קוראות לקוד הקיים בלי לשנות אותו: `SyntheticPatient`, ה-runners של Model A ו-Model B, `QLearningAgent`, `DynaQAgent` ושער הבטיחות. הבדיקה של F-9 מריצה את `scripts/pretrain_web_agent.py` בתצורה מוקטנת (monkeypatch). השוואת Python ו-JS קוראת את `docs/js/model/model_a.js` לקריאה בלבד.
+
+### 8. זרימת הנתונים
+פרופיל מטופל + רמת קושי → ה-kernel המדויק מחשב את ההתפלגות של [QUIT, LOW, MEDIUM, HIGH] לסט הבא → משווים לדגימות של `SyntheticPatient` → משווים התפלגויות של אותו (d, a) בהקשרים שונים (סט 2 מול סט 5, היסטוריה קלה מול קשה, מפגש 0 מול 19) → מרחק total variation שונה מאפס פירושו שהמצב אינו Markov.
+
+### 9. איך להריץ ולהתנסות
+`.venv/Scripts/python.exe -m experiments.mdp_validation --seed 2026 --sessions 4000 --bootstrap 1000` (כותב `results/alg001/mdp_validation.json` ומדפיס דוח, כ-6 שניות). הבדיקות: `.venv/Scripts/python.exe -m pytest tests/test_mdp_model_a.py tests/test_reference_mdp_learning.py`.
+
+### 10. איך נבדק
+102 בדיקות חדשות עברו ב-11.6 שניות. בדיקת רגרסיה ל-F-6 נכשלת על הקוד הישן (נבדק ב-mutation). פלטי ברירת המחדל הושוו ביט-לביט לפני השינוי ואחריו (כולל digest של Model B), ו-`scripts/export_web_model.py --check` מדווח שהקבצים מעודכנים. תוצאות החבילה המלאה, node ו-pyright נמצאות ב-IMPLEMENTATION.md.
+
+### 11. מגבלות שנותרו
+הבעיה אינה MDP אמיתי: אינדקס הסט, העייפות בתוך המפגש, היכולת היומית, סוג המטופל וגבול המפגש (D-052) מוסתרים, ולכן זהו קירוב של POMDP שתלוי בזמן ואינו סטציונרי (D-068). כאב אינו ממודל. F-9 נדחה. כל המספרים הם [SIM] על הסימולטור, לא נתוני מטופלים.
+
+### 12. היכן נעצר הפיתוח
+Cycle 1 של ALG-001 הסתיים אצל ה-developer, וה-reviewer החזיר CHANGES_REQUIRED (ניסוח וחוזק ראיות בלבד).
+
+**Cycle 2 (2026-12-20/21) כלל שני חלקים:**
+- **(א) תיקוני הסקירה R-1..R-6:**
+  - בדיקת R3 הטאוטולוגית הוחלפה בבדיקה שיכולה להיכשל: שני סוכנים לומדים מאותם episodes;
+  - נוספה בדיקת Q0 אופטימי, שמחייבת max ממוסך;
+  - דייקנו מה בדיוק כל מספר TV מודד;
+  - הוסרו מילות אישור מ-D-071 ו-D-072;
+  - הטענה על fixed point נוסחה בזהירות.
+- **(ב) ניסוי רשום-מראש של ייצוגי מצב:** `experiments/state_representation.py` ו-`tests/test_state_representation.py`, החלטה D-075 (Proposed).
+  - **שבעה arms:**
+    - B0 (Model B), המצב הנוכחי;
+    - Bt, עם אינדקס הסט;
+    - BF, עם מדד עייפות מזמן החזרה;
+    - BH, עם רמת הביצוע הקודמת;
+    - BO, עם סוג המטופל: אורקל, לא ניתן לפריסה, גבול עליון בלבד;
+    - שני כללי גבול מפגש.
+  - **שער השקילות:** לפני ההרצה וידאנו ביט-לביט שה-runner המראה זהה ל-runner של Model B ולאימון המוקדם.
+  - **תקציב:** כלל התקציב נתן 26,400 מפגשי אימון ל-arm.
+  - **היקף:** 5 replicates.
+  - **זמן:** 1136.5 שניות, 56.5 שניות מעבר למגבלת 18 הדקות.
+
+**תוצאות:**
+- אינדקס הסט, מדד העייפות וההיסטוריה לא שיפרו את המדד הראשי שנרשם מראש (HR-1..HR-3 inconclusive).
+- האורקל שיפר השלמה וזמן בטווח האתגר (HR-4 supported).
+- מפגש מושלם כ-terminal גרוע מ-D-052 (HR-6 trade-off).
+- B0-true לא נבדל מ-D-052.
+
+### 13. במה תלויה המשימה הבאה
+סקירת Cycle 2 של ALG-001; אחר כך שלב 2 (ALG-002, Q-Learning) רק אחרי הסקירה הסופית, לפי סדר השלבים ב-TASK.md.
+
+**נספח להגנה: מפרט ה-MDP ופסק הדין על Markov (המפרט המלא ב-IMPLEMENTATION.md, חלק I).**
+
+- **המצב:** ב-Model A רמת הקושי (זווית, אזור מטרה, חזרות). ב-Model B גם רמת הביצוע של הסט האחרון: LOW מתחת ל-0.6, MEDIUM עד 0.9, HIGH מעל (ספי [SIM]).
+- **הפעולות:** 7 פעולות: KEEP, או שינוי של מימד אחד ברמה אחת. שער הבטיחות מוחק פעולות אסורות ותמיד משאיר KEEP.
+- **המעבר:** רמת הקושי הבאה נקבעת באופן דטרמיניסטי מהפעולה. ב-Model B רמת הביצוע הבאה אקראית ותלויה במשתנים מוסתרים (עייפות, יכולת יומית, מספר הסט, סוג המטופל).
+- **התגמול:** מחושב מהסט שאחרי הפעולה: דיוק או "אתגר אופטימלי", איכות, זמן, השלמה, בונוס סיום, עונש פרישה ועלות שינוי.
+- **הניסוי של Cycle 2 בקצרה:** "חסר מידע לתכונת Markov" אינו אומר "המידע יעזור לסוכן הטבלאי". הוספנו אינדקס סט, מדד עייפות והיסטוריה. אף אחד מהם לא שיפר את המדד הראשי, והטבלאות הגדולות לא הספיקו להתייצב ב-26,400 מפגשים. רק ידיעת סוג המטופל עזרה, וזה אורקל שאין למערכת אמיתית: הוא מודד רק כמה המידע הזה שווה. כל התוצאות [SIM] על הסימולטור, תיאוריות בלבד, ולא מאמצים שום ייצוג (DR-8).
+- **פסק הדין:** החלק של רמת הקושי הוא Markov. כמודל של המטופל, אף אחד משני המודלים אינו Markov: אותו מצב ואותה פעולה נותנים התפלגות אחרת בסט 2 ובסט 5 (מרחק 0.614 בחישוב מדויק). לכן הניסוח הוא קירוב של POMDP. ב-MDP ייחוס שבו הנחות האלגוריתם מתקיימות, הסוכן מוצא את האופטימום; כשיש aliasing בזמן (R3), מדיניות שתלויה רק במצב יכולה להיות פחות טובה מהאופטימום.
+
+## ALG-002: אימות אלגוריתמי, שלב 2 — נכונות ותקפות של Q-Learning
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/ALG-002/TASK.md), [PLAN](../workflow/tasks/ALG-002/PLAN.md), [IMPLEMENTATION](../workflow/tasks/ALG-002/IMPLEMENTATION.md), הסבר בעברית: [Q_LEARNING_VALIDATION](Q_LEARNING_VALIDATION.md) |
+| החלטות | D-077..D-081 (כולן Proposed) |
+| תאריכים | 2026-12-21 (ריצות הניסויים לפי `timing.csv` ולוגים תחת `results/alg002/`) |
+| verdict | Cycle 1 ממתין לסקירה |
+
+### 1. מה היה קיים לפני
+סוכן Q-Learning טבלאי (`backend/rl/q_learning.py`) ופורט JS שלו (`docs/js/rl.js`), בדיקות יד H1-H7, ו-MDP ייחוס R1-R4 משלב 1 (`tests/test_reference_mdp_learning.py`). לא הייתה השוואה לאורקל עצמאי, לא היו סביבות ייחוס עם כללי קבלה רשומים מראש, ולא נמדד אם Q-Learning טהור לומד מדיניות שימושית בסימולטור.
+
+### 2. הבעיה שנפתרה
+לענות על ארבע שאלות: האם הסוכן לומד נכון, האם עדכוני Bellman נכונים, האם הוא מוצא את המדיניות האופטימלית הידועה, והאם ההיפר-פרמטרים מוצדקים; ובנוסף, האם Q-Learning טהור שימושי בסימולטור לפי מדדים שאינם התגמול שלו, ולסווג את R-12 (ה-prior לא עולה מעל 90°).
+
+### 3. איך תוכנן הפתרון
+בדיקות מהירות (חישובי יד, אורקל עצמאי, סטטיסטיקה של ε ושוויונות, שמירה וטעינה, שחזוריות, יציבות נומרית), ושני ניסויים אופציונליים רשומים מראש: סביבות ייחוס E1-E3 עם Q\* מ-value iteration, ומדידת שימושיות על הסימולטור עם baselines, CI ב-bootstrap וכללי הכרעה שנקבעו לפני הריצה.
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+חדשים: `experiments/q_learning_validation.py`, `experiments/q_learning_usefulness.py`, ששת קבצי `tests/test_alg002_*.py`, `tests/js/alg002_rl_checks.mjs`, `learning/Q_LEARNING_VALIDATION.md`. עודכנו: `docs/DECISIONS.md` (D-077..D-081), `docs/MDP_DESIGN.md` (§13), `docs/RESEARCH_NOTES.md` (§12), `learning/CODE_MAP.md`, `tests/test_learning_docs.py` (סדר היומן), היומן ו-`learning/CURRENT_STATE.md`. קוד ה-backend לא שונה.
+
+### 5. למה נבחר המימוש
+אורקל שלא משתף קוד עם הסוכן מפריד בין טעות במימוש לבין דינמיקת למידה. סביבות עם Q\* ידוע הן הדרך היחידה לבדוק "מוצא את האופטימום". הרישום מראש (D-077) מונע כוונון בדיעבד.
+
+### 6. חלופות שנשקלו
+להשוות רק לערכי יד (לא תופס טעויות בסדרות ארוכות); לבדוק התכנסות על הסימולטור עצמו (אין שם Q\* כי הוא POMDP); לשנות את α או את ε בעקבות הסריקה (נאסר: הסריקה תיאורית בלבד).
+
+### 7. החיבור לקוד הקיים
+הניסויים משתמשים ב-`QLearningAgent`, ב-runners של Model A ו-Model B ובהגדרות של `scripts/pretrain_web_agent.py` (נטען עם importlib, לקריאה בלבד). ה-prior נקרא לקריאה בלבד.
+
+### 8. זרימת הנתונים
+`config.json` נכתב לפני האימון → אימון (Q-Learning טהור, planning 0) → snapshots בתקציבים → הערכה קפואה על מטופלים חדשים עם ובלי מגנים → מונים לכל פרופיל → מדדים, CI והכרעות → `results/alg002/...`.
+
+### 9. איך להריץ ולהתנסות
+`python -m experiments.q_learning_validation --seed 2026`; `python -m experiments.q_learning_usefulness curve`, ואחריו `r12` ו-`sweep`. לבדיקה מהירה: `--quick`.
+
+### 10. איך נבדק
+ששת קבצי `tests/test_alg002_*.py` (51 פונקציות בדיקה); הבדיקות של ה-JS מדולגות אם אין node. כל חמשת כללי הקבלה RA-1..RA-5 עברו; SC-1..SC-3 עברו. התוצאות המלאות ב-IMPLEMENTATION.md.
+
+### 11. מגבלות שנותרו
+α קבוע ו-ε שאינו GLIE (מגבלות מודל, לא באגים); 5 seeds (בסריקה 3) נותנים CI גסים; אין טענת התכנסות תיאורטית לסימולטור; Q-Learning טהור בשער עם המגנים לא הראה שימושיות לפי הכלל הרשום ("not shown"); C-8, C-10, C-11 מתועדים כהצעות (D-080, D-081). חריגה מהתקציב: ניסוי ה-reference נמשך 16 849.5 שניות (כ-4.7 שעות) במקום 4.1 דקות לפי ה-pilot. ארבע ריצות נתקעו, כנראה בגלל השהיה של המחשב (הסקה, לא הוכחה). כלל ה-reduction פועל רק לפני ההרצה, ולכן לא יכול היה לזהות את זה. התוצאות דטרמיניסטיות ולא הושפעו.
+
+### 12. היכן נעצר הפיתוח
+Cycle 1 של ה-developer הושלם; ממתין לסקירה. ה-Orchestrator מעביר את טיוטת Part 2 ל-`ALGORITHM_AUDIT.md`.
+
+### 13. במה תלויה המשימה הבאה
+סקירת ALG-002; אחר כך ALG-003 (Dyna-Q) ו-ALG-003E (שורש הבעיה של R-12 וההערכה של ה-prior). R-12 סווג כשאלה של התגמול (שלב 4) לפי הכלל הרשום מראש, אבל על סמך ראיות חלשות: 3 מסלולים, תגמול שנראה אדיש לזווית מעל 90°, וקירוב שבודק רק KEEP. לא הוכח ש-Q-Learning לא משחק תפקיד (תיקון R-4, Cycle 2).
+
+## ALG-003E: שורשי הבעיה בתוצאות ההערכה וביקורת פרופילי הסימולטור
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/ALG-003E/TASK.md), [PLAN](../workflow/tasks/ALG-003E/PLAN.md), [IMPLEMENTATION](../workflow/tasks/ALG-003E/IMPLEMENTATION.md), `docs/EVALUATION_ROOT_CAUSES.md`, `docs/PROFILE_AUDIT.md` |
+| החלטות | D-090..D-092 (כולן Proposed) |
+| תאריכים | 2026-12-22 עד 2026-12-23 (ההרצה הראשית לפי `timing.csv` ו-`preregistration.json`) |
+| verdict | Cycle 1 ממתין לסקירה |
+
+### 1. מה היה קיים לפני
+`docs/WEB_AGENT_EVALUATION.md` דיווח על כ-68% "appropriate" ל-prior של Dyna-Q, כ-1% ל-advanced, השלמה של כ-100% ו-86% לכלל (rule). לא היה הסבר מוכח לאף אחד מהמספרים, ולא היה תיעוד שמסביר מאיפה הגיעו ערכי ששת הפרופילים.
+
+### 2. הבעיה שנפתרה
+לפרק כל מספר לסיבות: ייצוג המצב, עדכוני Q-Learning, התכנון של Dyna-Q, ה-reward, הנחות הסימולטור, המגנים, הגדרת המדד, ממוצע ה-ensemble, ואימון מול ריצה. בנוסף לבדוק אם כל פרופיל מתנהג כפי שהוא נקרא.
+
+### 3. איך תוכנן הפתרון
+שער שחזור (E0) לפני כל תוצאה אחרת. אחריו ניסויים E1-E8 עם השערות, seeds וכלל עצירה שנרשמו מראש. בניסויים יש הוכחות מתמטיות (M1-M5), kernel מדויק לתגמול לצעד אחד, מטופלים counterfactual (לא פרופילים אמיתיים), אימון משוחזר עם שקילות ביט-לביט, וציטוט של ALG-001 ושל ALG-002 בלי להריץ אותם מחדש.
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+חדשים: `experiments/root_causes.py`, `experiments/profile_audit.py`, `tests/test_alg003e_root_causes.py`, `tests/test_alg003e_profile_audit.py`, `docs/EVALUATION_ROOT_CAUSES.md`, `docs/PROFILE_AUDIT.md`. עודכנו: `tests/test_cli_console_encoding.py` (שני ה-CLI), `docs/WEB_AGENT_EVALUATION.md` (סעיף בסוף), `docs/RESEARCH_NOTES.md` (שורת הפניה), `docs/DECISIONS.md`, `learning/CODE_MAP.md`, היומן ו-`learning/CURRENT_STATE.md`. קוד ה-backend, ה-JS וה-prior לא שונו.
+
+### 5. למה נבחר המימוש
+שער השחזור מוכיח שהמספרים שפורסמו וה-prior נובעים מהקוד, ורק אז אפשר לייחס הבדלים לסיבות. שקילות ביט-לביט של לולאת האימון מבטיחה שכל זרוע אימון שונה מהמקור רק בגורם שנבדק. הוכחות עדיפות על מדידה כשהתוצאה היא זהות (למשל שהכלל מגיע לתקרה שלו).
+
+### 6. חלופות שנשקלו
+לשנות את `scripts/evaluate_web_agent.py` (נדחה: זה היה משנה מספרים שפורסמו). להריץ מחדש את ייצוגי המצב של ALG-001 (נדחה: כפילות). להגדיר ספים חדשים למדד (S4; לא הורץ, כי הערכים צריכים לבוא מאדם, DR-3).
+
+### 7. החיבור לקוד הקיים
+הסקריפטים `pretrain_web_agent.py` ו-`evaluate_web_agent.py` נטענים עם importlib לקריאה בלבד. ה-kernel של `experiments/mdp_validation.py` משמש לחישובים המדויקים. ה-runners של `backend/training` משמשים כפי שהם. ה-prior נקרא לקריאה בלבד, וה-SHA-256 שלו נרשם לפני ההרצה ואחריה.
+
+### 8. זרימת הנתונים
+`preregistration.json` → pilot → כלל עצירה → E1 (מדיניות קבועה) ו-E0a → אימון E5 ו-E0b → E2/E4/E6 → E3 → ניתוח → `summary.csv`, `differences.csv`, `hypotheses.csv`, `attribution.csv`, `e0.json`, `timing.csv`, הכול ב-`results/alg003e/`.
+
+### 9. איך להריץ ולהתנסות
+`.venv\Scripts\python.exe -m experiments.root_causes` (כ-30 דקות חישוב), `.venv\Scripts\python.exe -m experiments.profile_audit` (כ-2 דקות). לבדיקה מהירה: `--quick --out-dir <תיקייה>`.
+
+### 10. איך נבדק
+29 פונקציות בדיקה בשני קבצים. הן בודקות שקילות של המדד מול `_evaluate`, שקילות ביט-לביט של האימון, M1, M2, M3 ו-M5, וריאנטי הרגישות, ה-kernel מול הסימולטור האמיתי, הטבלה מול `get_profile`, וריצת `--quick` דטרמיניסטית. E0 עבר: 84 מתוך 84 תאים תואמים לשתי ספרות, ו-max |ΔQ| = 4.996e-7.
+
+### 11. מגבלות שנותרו
+כלל העצירה הפעיל את ארבעת הצמצומים: G-train רץ עם 3 seeds, E6 עם ensemble אחד, HB-1 משווה 30,000 מול 15,000, ו-E4 רץ בהחלפות בודדות. זמן הקיר היה 75,735 שניות כי המחשב הושהה כ-20.5 שעות. ה-watchdog סימן שתי ריצות, אבל התוצאות דטרמיניסטיות ולא הושפעו. הבדיקות החדשות לוקחות כ-50 שניות, יותר מהיעד של כ-30. HR-b, HS-2 ו-HG-1 נכשלו כפי שנרשמו מראש. עריכה אחת של `root_causes.py` בוצעה דרך Bash, בניגוד לכלל, והיא דווחה.
+
+### 12. היכן נעצר הפיתוח
+Cycle 1 של ה-developer הושלם וממתין לסקירה. טיוטת Part 3 של `ALGORITHM_AUDIT.md` נמצאת ב-IMPLEMENTATION.md, וה-Orchestrator מעביר אותה. הסוויטה המלאה לא הורצה, לפי הוראת ה-Orchestrator.
+
+### 13. במה תלויה המשימה הבאה
+סקירת ALG-003E. השאלה איך להגדיר את מדד IV הולכת ליועץ (DR-1). ממצאי הפרופילים הם קלט לשלב 5 (DR-5). ה-reward הוא שלב 4. אף ממצא לא משנה ברירת מחדל.
+
+## ALG-003: אימות אלגוריתמי, שלב 3 — Dyna-Q, שמירה ובידוד
+
+| שדה | ערך |
+|-----|-----|
+| קישורים | [TASK](../workflow/tasks/ALG-003/TASK.md), [PLAN](../workflow/tasks/ALG-003/PLAN.md), [IMPLEMENTATION](../workflow/tasks/ALG-003/IMPLEMENTATION.md) (כולל טיוטת Part 3 של ALGORITHM_AUDIT) |
+| החלטות | D-082..D-087 והערה על D-080 (כולן Proposed) |
+| תאריכים | 2026-12-23 (pilot והרצה 1, שקרסה) ו-2026-12-24 (הרצה 2, לפי `config.json` ב-`results/alg003/`) |
+| verdict | Cycle 1 ממתין לסקירה |
+
+### 1. מה היה קיים לפני
+סוכן Dyna-Q בפייתון (`backend/rl/dyna_q.py`) ופורט JS שלו (`docs/js/rl.js`) שרץ באפליקציה עם n = 100 ומודל LAST_OBSERVATION. ה-prior נשמר בלי מודל. Part 1 של ALGORITHM_AUDIT זיהה את R-6 (התכנון דורס את ה-prior) ואת F-8 (אימון בלי מגנים מול ריצה עם מגנים). Part 2 (ALG-002) אימת את Q-Learning. לא נבדק אם התכנון באמת עוזר, איזה n עדיף, ומה קורה כשסוכן שמור ב-Firebase פגום.
+
+### 2. הבעיה שנפתרה
+לענות על חמש השאלות של שלב 3: האם המימוש של Dyna-Q נכון; האם התכנון משפר את הלמידה; איזה תקציב תכנון עדיף בכל מצב; האם ההטיה של המודל פוגעת במדיניות; והאם Dyna-Q עדיף על Q-Learning בהשוואה הוגנת. בנוסף, לבדוק שמירה וטעינה ובידוד בין מטופלים ובין ידיים, בלי Firebase אמיתי.
+
+### 3. איך תוכנן הפתרון
+שלושה חלקים. (1) בדיקות של 16 מועמדים לפגם (C-1..C-16), כל אחד עם בדיקה שמכריעה אותו. למשל הזהות (1−α)^(1+K), כש-K נשלף מחדש מאותו מחולל אקראי. (2) בדיקות שמירה P-1..P-13 על זיוף של Firebase בזיכרון, ובדיקות PY-1..PY-3 בפייתון. (3) ניסוי שנרשם מראש: E1 (MDP ייחוס עם Q\* ידוע), E2 (אימון מוקדם על ששת הפרופילים), E3 (מטופל שמשתנה), E4 (למידה אונליין מה-prior, כמו באפליקציה), E5 (תצפית חריגה אחת), E6 (שגיאת המודל מול ה-kernel המדויק), E7 (בטיחות) ו-E8 (עלות). התקציבים הם n ∈ {0, 1, 5, 10, 20, 50, 100}, ונבדק גם מודל אמפירי (התפלגות ספירות) כחלופה ניסיונית בלבד.
+
+### 4. קבצים ורכיבים שנוצרו או שונו
+חדשים: `experiments/empirical_dyna.py`, `experiments/dyna_validation.py`, ארבעה קבצי בדיקה בפייתון (`tests/test_dyna_q_validation.py`, `tests/test_empirical_dyna.py`, `tests/test_dyna_validation_experiment.py`, `tests/test_alg003_web.py`), ובדיקות node ב-`docs/tests/` (`persistence.test.mjs`, `dyna_validation.test.mjs`, `py3_model_import.mjs`, והתיקייה `fakes/`). עודכנו: `docs/js/learner.js` (תיקון C-9), `docs/sw.js` (גרסת המטמון v4), `docs/DECISIONS.md`, `docs/RESEARCH_NOTES.md` (§10.6), `docs/WEB_AGENT_EVALUATION.md`, `tests/test_cli_console_encoding.py`, `tests/test_learning_docs.py` (סדר היומן), `learning/CODE_MAP.md`, היומן ו-`learning/CURRENT_STATE.md`. קוד ה-backend, ה-prior וקובצי ה-golden לא שונו.
+
+### 5. למה נבחר המימוש
+זהות מדויקת עם K שנשלף מחדש מוכיחה את כלל העדכון בלי סטטיסטיקה. השוואה ביט-לביט של n = 0 מול Q-Learning מוכיחה שהתכנון הוא ההבדל היחיד. זיוף של Firebase עם resolver שנכשל בסגירה מריץ את `data.js` האמיתי, ומבטיח שאין גישה לרשת. הרישום מראש (D-082) מונע בחירה בדיעבד של n או של מדד.
+
+### 6. חלופות שנשקלו
+Firebase Emulator (לא זמין במחשב, ולכן זיוף בזיכרון; D-085). שינוי של `scripts/evaluate_web_agent.py` (נדחה: היה משנה מספרים שפורסמו). תיקון של כל קלט מוזר בסוכן שמור (נדחה: DR-3 מתיר לתקן רק את C-9 ואת C-12; אורך Q שגוי רק מתועד). שינוי של n באפליקציה בעקבות התוצאות (אסור במשימה הזו; D-086).
+
+### 7. החיבור לקוד הקיים
+הניסוי משתמש ב-`DynaQAgent` וב-`QLearningAgent` כפי שהם, ובעזרים של `experiments/q_learning_usefulness.py` ושל `experiments/mdp_validation.py`. ה-prior נקרא לקריאה בלבד. בדיקות ה-JS מייבאות את המודולים האמיתיים של `docs/js` (`rl.js`, `learner.js`, `data.js`, `session.js`) ומחקות את `main.js` שורה בשורה, ובדיקת mirror מוודאת שהשורות האלה עדיין קיימות.
+
+### 8. זרימת הנתונים
+pilot → `pilot.json` → כלל הצמצום → `config.json` (נכתב לפני האימון) → E1..E6 בשני תהליכים → `raw.pkl` → ניתוח (bootstrap, השוואות מזווגות, `overall_verdict`, Spearman) → `e1.csv`..`e6.csv`, `best_budget.csv`, `hypotheses.json`, `summary.md` וגרפי SVG, הכול ב-`results/alg003/`.
+
+### 9. איך להריץ ולהתנסות
+`.venv\Scripts\python.exe -m experiments.dyna_validation --pilot --seed 2026 --out-dir results/alg003`, ואחריו אותה פקודה בלי `--pilot` (כ-35 עד 45 דקות). לבדיקה מהירה: `--smoke --out-dir <תיקייה>`. בדיקות ה-JS: `node docs/tests/persistence.test.mjs` ו-`node docs/tests/dyna_validation.test.mjs`.
+
+### 10. איך נבדק
+36 פונקציות בדיקה בארבעה קבצי פייתון, 14 בדיקות שמירה ו-7 בדיקות Dyna-Q ב-node. P-8 נכשלה על הקוד הישן ועוברת אחרי התיקון. התוצאות: H1 ו-H2 נתמכו; H3, H4, H5 ו-H7 לא הוכרעו; H6 ו-H8 אוששו; **H0 ("n = 100 מוצדק") נדחה** לפי הכלל שנרשם מראש. באפליקציה (E4) Q-Learning טוב יותר או שווה לכל n בשני המדדים הראשיים. בכל הריצות עם מגנים נמדדו 0 הפרות בטיחות.
+
+### 11. מגבלות שנותרו
+כל הערכים הם `[SIM]`. E2 הוא אימון מקוצר (עד 10,000 צעדים). ב-E1 יש 5 seeds אחרי צמצום. זמן ההרצה היה 42.3 דקות, מעל עצירת החובה של 35 דקות, כי המחשב נכנס ל-Modern Standby ורץ על סוללה. ההרצה הראשונה קרסה ב-E5, כי במודל האמפירי אותה תוצאה הופיעה עם שתי מסכות (F-8). המסכה נוספה למפתח, וההרצה חזרה מההתחלה. בטבלת התקציב הטוב ביותר יש שתי שורות מטעות (N-2), והן מתוקנות בקריאה בדוח. פעמיים נעשה שימוש ב-`sed -i` על קבצי פרויקט, בניגוד לכלל, וזה דווח.
+
+### 12. היכן נעצר הפיתוח
+Cycle 1 של ה-developer הושלם, והסקירה החזירה CHANGES_REQUIRED. ב-Cycle 2 תוקנו הדברים הבאים: כללי ההכרעה השוו את תוצאת `overall_verdict` לתוויות שגויות (R-1), כך שענפים של H0, H3 ו-H4 לא יכלו להתקיים; נוספה בדיקת רגרסיה; נוספה פקודת `--reanalyse` שבונה מחדש את כל הפלטים מ-`raw.pkl` בלי אימון; טבלת התקציב מסמנת עכשיו תיקו נומרי ומספר הלא-מסתגלים (R-2); והוסרה אזהרת ה-empty slice (R-3). בניתוח מחדש של אותם נתונים אף הכרעה לא השתנתה, ו-H0 עדיין נדחה דרך (c). הטיוטה של Part 3 נמצאת ב-IMPLEMENTATION.md (Cycle 1, עם התיקונים של Cycle 2), וה-Orchestrator מעביר אותה ל-ALGORITHM_AUDIT.md.
+
+### 13. במה תלויה המשימה הבאה
+סקירת ALG-003. ההחלטה אם לשנות את n, את סוג המודל או את ה-prior היא החלטה נפרדת של הבעלים (D-084, D-086), ועדיף לקבל אותה אחרי שלב 4 (reward) ושלב 5 (סימולטור). C-10 (אורך Q שגוי) ו-C-12 (uid בזמן השמירה) ממתינים להחלטה.
+
+---
+
 ## 4. אי-התאמות שנמצאו בין המקורות
 
 המקורות לא תמיד מסכימים. הרשימה הבאה מדווחת על אי-ההתאמות ואינה בוחרת בשקט צד. כלל הכרעה: Git גובר על הרשומות.

@@ -87,7 +87,7 @@ def make(next_set_number: int = 2, sets_per_session: int = SETS, **flags: bool) 
 )
 def test_invalid_set_numbers_raise(next_set_number: object, sets_per_session: object, error: type[Exception]) -> None:
     with pytest.raises(error):
-        make(next_set_number, sets_per_session)  # type: ignore[arg-type]
+        make(next_set_number, sets_per_session)  # pyright: ignore[reportArgumentType]  # invalid-input: parametrized invalid set numbers (bool, float) must be rejected
 
 
 def test_two_set_session_is_the_smallest_allowed() -> None:
@@ -97,7 +97,7 @@ def test_two_set_session_is_the_smallest_allowed() -> None:
 @pytest.mark.parametrize("flag", ["patient_stopped_early", "safety_stop"])
 def test_flags_must_be_bool(flag: str) -> None:
     with pytest.raises(TypeError):
-        make(**{flag: 1})  # type: ignore[arg-type]
+        make(**{flag: 1})  # pyright: ignore[reportArgumentType]  # invalid-input: an int flag must be rejected, only bool is allowed
 
 
 def test_invalid_executed_action_propagates() -> None:

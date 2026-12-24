@@ -25,7 +25,9 @@ def test_line_chart_is_well_formed_with_title_note_and_legend() -> None:
     ]
     root = parse(line_chart("Return", "episodes", "return", series))
     assert root.tag == f"{SVG}svg"
-    assert root.find(f"{SVG}title").text == "Return"  # type: ignore[union-attr]
+    title = root.find(f"{SVG}title")
+    assert title is not None
+    assert title.text == "Return"
     assert SYNTHETIC_NOTE in texts(root)
     assert {"learner", "baseline"} <= set(texts(root))
     assert len(list(root.iter(f"{SVG}polyline"))) == 2 and len(list(root.iter(f"{SVG}polygon"))) == 1
@@ -34,7 +36,9 @@ def test_line_chart_is_well_formed_with_title_note_and_legend() -> None:
 def test_special_characters_in_titles_and_names_are_escaped() -> None:
     text = line_chart("A & B < C", "x & y", "<y>", [Series("a<b & c", [(0.0, 1.0), (1.0, 2.0)])])
     root = parse(text)  # would raise ParseError if anything were unescaped
-    assert root.find(f"{SVG}title").text == "A & B < C"  # type: ignore[union-attr]
+    title = root.find(f"{SVG}title")
+    assert title is not None
+    assert title.text == "A & B < C"
     assert "a<b & c" in texts(root)
     assert "<y>" not in text.replace("&lt;y&gt;", "")
 
@@ -90,7 +94,7 @@ def test_output_is_deterministic() -> None:
     assert line_chart("t", "x", "y", series) == line_chart("t", "x", "y", series)
 
 
-def test_write_svg_is_utf8_with_unix_newlines(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_write_svg_is_utf8_with_unix_newlines(tmp_path) -> None:
     path = tmp_path / "chart.svg"
     write_svg(path, line_chart("café", "x", "y", [Series("a", [(0.0, 1.0), (1.0, 2.0)])]))
     raw = path.read_bytes()

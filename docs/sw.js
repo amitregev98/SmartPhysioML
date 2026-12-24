@@ -9,7 +9,7 @@
 //   offline cache (data.js).
 // =====================================================================
 
-const APP_CACHE = "smartphysio-app-v2";
+const APP_CACHE = "smartphysio-app-v4"; // v4: learner.js validates stored agents (ALG-003 C-9, D-087 Proposed)
 const LIB_CACHE = "smartphysio-libs-v1";
 
 // Keep in sync with the files in docs/ (tests/logic.test.mjs checks every js/ file is listed).
@@ -19,7 +19,7 @@ const APP_FILES = [
   "./js/adapt.js", "./js/data.js", "./js/decisions.js", "./js/demo.js", "./js/difficulty.js",
   "./js/draw.js", "./js/exercise.js", "./js/export.js", "./js/firebase-config.js", "./js/geometry.js",
   "./js/learner.js", "./js/main.js", "./js/metrics.js", "./js/pose.js", "./js/positioning.js", "./js/progress.js",
-  "./js/quality.js", "./js/reward.js", "./js/rl.js", "./js/settle.js", "./js/voice.js", "./js/wakelock.js",
+  "./js/quality.js", "./js/reward.js", "./js/rl.js", "./js/session.js", "./js/settle.js", "./js/voice.js", "./js/wakelock.js",
   "./js/model/model_a.js", "./js/model/dyna_q_prior.json",
 ];
 

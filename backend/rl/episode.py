@@ -18,6 +18,12 @@ Terminal versus truncated (proposal, open question Q-16):
 Terminal means "do not bootstrap from next_state". Truncated means the episode ends
 but the value of next_state is still meaningful, because the stop was imposed by the
 independent safety layer and not chosen by the patient dynamics the agent learns.
+
+Exception (D-052, Proposed; ALG-001 F-20): the Model B runner with
+`continue_across_sessions=True` (pre-training and the web app) LEARNS a SESSION_COMPLETED step
+as truncated, bootstrapping from the state after the last set, because the next session
+continues from that level. This table still classifies the step (it stays terminal here and
+in the logged `StepRecord`); only the flags passed to the agent differ.
 """
 
 from dataclasses import dataclass
@@ -79,13 +85,19 @@ class TransitionResult:
         return self.is_terminal or self.is_truncated
 
 
+def _require_int(name: str, value: object) -> int:
+    """Return `value` if it is an int that is not a bool, else raise TypeError."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise TypeError(f"{name} must be an int, got {value!r}")
+    return value
+
+
 def _check_set_numbers(next_set_number: object, sets_per_session: object) -> None:
-    for name, value in (("next_set_number", next_set_number), ("sets_per_session", sets_per_session)):
-        if not isinstance(value, int) or isinstance(value, bool):
-            raise TypeError(f"{name} must be an int, got {value!r}")
-    if sets_per_session < 2:  # type: ignore[operator]
+    next_set_number = _require_int("next_set_number", next_set_number)
+    sets_per_session = _require_int("sets_per_session", sets_per_session)
+    if sets_per_session < 2:
         raise ValueError(f"sets_per_session must be >= 2, got {sets_per_session}")
-    if not 2 <= next_set_number <= sets_per_session:  # type: ignore[operator]
+    if not 2 <= next_set_number <= sets_per_session:
         raise ValueError(
             f"next_set_number must be between 2 and {sets_per_session}, got {next_set_number}"
         )

@@ -122,7 +122,7 @@ def test_review_c2_exception_reading_stdin_exits_2(
     hook: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch, exc: Exception
 ) -> None:
     class BrokenBuffer(io.RawIOBase):
-        def read(self, size: int = -1) -> bytes:  # type: ignore[override]
+        def read(self, size: int = -1) -> bytes:
             raise exc
 
         def readall(self) -> bytes:

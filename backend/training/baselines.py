@@ -53,7 +53,12 @@ def _check_order(name: str, order: object, direction: int) -> tuple[Action, ...]
         raise TypeError(f"{name} must be a tuple of three Action values, got {order!r}")
     if any(difficulty_direction(a) != direction for a in order):
         raise ValueError(f"every action of {name} must change the difficulty in direction {direction:+d}")
-    dimensions = [action_effect(a)[0] for a in order]  # type: ignore[index]
+    dimensions = []
+    for action in order:
+        effect = action_effect(action)
+        if effect is None:  # unreachable: KEEP has direction 0 and was rejected above
+            raise TypeError(f"{name} contains an action without a difficulty effect: {action!r}")
+        dimensions.append(effect[0])
     if len(set(dimensions)) != 3:
         raise ValueError(f"{name} must contain one action per difficulty dimension")
     return order

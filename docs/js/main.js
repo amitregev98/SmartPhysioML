@@ -22,13 +22,13 @@ import { drawMirroredVideo, drawArm, drawClock } from "./draw.js";
 import { Calibration, ClockExercise, PHASE } from "./exercise.js";
 const MISS_TIME_MS = new ClockExercise("right").timeoutMs; // a missed repetition counts as the maximum time
 import { ANGLE, ZONE, REPS, angleDeg, toleranceDeg, repsOf, levelOf, LEVEL_MAX, zoneRadiusFraction, targetHour, normalizeState, SETS_PER_SESSION } from "./difficulty.js";
-import { decide } from "./adapt.js";
-import { loadPrior, makeAgent, SessionLearner, observationOf } from "./learner.js";
+import { loadPrior, makeAgent, SessionLearner } from "./learner.js";
+import { closeSet, endSessionEarly, savedSetCount, RestCountdown, loadSavedAgent, agentToSave } from "./session.js";
 import * as data from "./data.js";
 import { say, unlock, onSay, NUMBER_WORDS, isMuted, setMuted } from "./voice.js";
 import { renderProgressInto, shareText, lastTrainedText, dayKey } from "./progress.js";
 import { keepScreenOn, allowScreenOff } from "./wakelock.js";
-import { QualityTracker, setQuality } from "./quality.js";
+import { QualityTracker } from "./quality.js";
 import { placementInstruction, PlacementTracker, PLACEMENT, PLACEMENT_TEXT } from "./positioning.js";
 import { runDemo, DEMO_PROFILES } from "./demo.js";
 import { decisionsHtml } from "./decisions.js";
@@ -285,12 +285,14 @@ async function beginSession() {
     console.error(err);
     return;
   }
-  const learner = await prepareLearner(state.side);
+  const { learner, agentLoadFailed } = await prepareLearner(state.side);
   busy(false);
 
   state.frameStats = new FrameStats(); // response time and detection rate (spec 4.9, metrics I and III)
+  state.setStats = null; // no set of a previous session can count in this one
   state.session = {
     learner,
+    agentLoadFailed, // the stored agent could not be read: it is not overwritten at the end (session.js)
     side: state.side,
     startedAt: Date.now(),
     difficulty: { ...diffOf(state.user, state.side) },
@@ -306,17 +308,20 @@ async function beginSession() {
  * The arm's agent: Dyna-Q with Model B. Loaded from Firebase if the patient has trained before,
  * otherwise starts from the table pre-trained in simulation. If anything fails (no network / permissions),
  * the session continues with the rule baseline — the patient is never stuck.
+ * If the saved agent could not be read (offline without a cached copy, a network or permission error),
+ * the session learns from the prior in memory but agentLoadFailed keeps it from overwriting the
+ * patient's stored agent at the end (AUD-001 S-01).
  */
 async function prepareLearner(side) {
   try {
     if (!state.prior) state.prior = await loadPrior();
-    let saved = null;
-    try { saved = await data.loadAgent(side); } catch (err) { console.warn("agent not loaded, starting from the prior", err); }
+    const { saved, loadFailed, error } = await loadSavedAgent(() => data.loadAgent(side));
+    if (loadFailed) console.warn("agent not loaded, starting from the prior; the stored agent will not be overwritten", error);
     const agent = makeAgent(saved, state.prior);
-    return new SessionLearner(agent, diffOf(state.user, side), SETS);
+    return { learner: new SessionLearner(agent, diffOf(state.user, side), SETS), agentLoadFailed: loadFailed };
   } catch (err) {
     console.error("Dyna-Q unavailable, using the rule baseline", err);
-    return null;
+    return { learner: null, agentLoadFailed: false };
   }
 }
 
@@ -363,7 +368,7 @@ const CAMERA_MODES = ["calibrating", "countdown", "exercise"];
 
 /** Pause the camera part of a session and ask whether to keep going or end it. */
 function pauseSession(title, note) {
-  const n = state.session.sets.length;
+  const n = savedSetCount(state.session, state.setStats); // a full set waiting for the arm to be lowered is saved too
   const saved = n === 0
     ? "Nothing has been saved yet. You can start again any time."
     : `Your ${n} completed ${n === 1 ? "set is" : "sets are"} saved. The adaptive agent will take into account that you stopped early.`;
@@ -384,7 +389,7 @@ $("btn-end-cancel").addEventListener("click", () => { resumeFromPause(); });
 $("btn-end-confirm").addEventListener("click", () => {
   $("end-confirm").hidden = true;
   state.paused = false;
-  if (state.session && state.session.sets.length > 0) finishSession({ quit: true });
+  if (state.session && savedSetCount(state.session, state.setStats) > 0) finishSession({ quit: true });
   else { stopAll(); show("home"); }
 });
 
@@ -655,32 +660,10 @@ function onRep(rep) {
 // End of set → adaptation decision → rest
 // =====================================================================
 function endSet() {
-  const s = state.setStats;
-  const d = state.session.difficulty;
-  const result = {
-    difficulty: { ...d },
-    reps: s.done,
-    hits: s.hits,
-    successRate: s.done ? s.hits / s.done : 0, // = target accuracy in the backend's reward
-    avgTimeMs: s.times.length ? s.times.reduce((a, b) => a + b, 0) / s.times.length : null,
-    maxAngle: s.maxAngle,
-    totalTimeMs: s.totalMs,
-    quality: setQuality(s.qualities), // movement quality of the set (0–1, null = not measured)
-  };
-  state.session.sets.push(result);
-  state.setStats.ended = true; // the set is closed — it won't count as a "partial set" on exit
-  const learner = state.session.learner;
-  let decision;
-  if (learner) {
-    // Dyna-Q: learns from this set (reward of the previous decision) and decides the next set. After the last set → null.
-    decision = learner.afterSet(observationOf({ difficulty: d, done: s.done, hits: s.hits, totalTimeMs: s.totalMs, quality: result.quality }));
-  } else if (state.session.sets.length < SETS) {
-    decision = decide(d, { accuracy: result.successRate }); // fallback: the rule baseline
-  }
+  // session.js: stores the set result, the agent learns and decides the next set (rule baseline without an agent)
+  const { result, before, decision } = closeSet(state.session, state.setStats, SETS);
   if (!decision) { finishSession(); return; }
-  state.session.decisions.push(decision);
-  state.session.difficulty = decision.next;
-  showRest(result, d, decision);
+  showRest(result, before, decision);
 }
 
 function showRest(result, before, decision) {
@@ -706,14 +689,20 @@ function showRest(result, before, decision) {
   const dir = decision.executed.difficultyDirection;
   say(dir === 0 ? "Nice work. Rest for thirty seconds." : dir > 0 ? "Nice work. Next set is a little harder." : "Good effort. Next set is a little easier.");
 
-  let left = REST_SEC;
+  // The countdown stands still while the app is hidden, so the next set never starts while the
+  // patient is away (no miss for time they could not use, D-060.3; AUD-001 F-02).
+  const countdown = new RestCountdown(REST_SEC);
   const tick = () => {
-    $("rest-clock").textContent = `0:${String(left).padStart(2, "0")}`;
-    $("rest-ring").style.strokeDashoffset = (490.1 * (1 - left / REST_SEC)).toFixed(1);
+    $("rest-clock").textContent = `0:${String(countdown.left).padStart(2, "0")}`;
+    $("rest-ring").style.strokeDashoffset = (490.1 * (1 - countdown.left / REST_SEC)).toFixed(1);
   };
   tick();
   clearInterval(state.restTimer);
-  state.restTimer = setInterval(() => { left--; tick(); if (left <= 0) resumeAfterRest(); }, 1000);
+  state.restTimer = setInterval(() => {
+    const over = countdown.tick(document.hidden);
+    tick();
+    if (over) resumeAfterRest();
+  }, 1000);
 }
 
 /**
@@ -745,15 +734,16 @@ $("btn-finish").addEventListener("click", () => finishSession({ quit: true }));
 // =====================================================================
 async function finishSession({ quit = false } = {}) {
   const ses = state.session;
-  const partial = state.setStats && !state.setStats.ended ? state.setStats : null; // a set that started and did not finish
   stopAll();
-  if (!ses || ses.sets.length === 0) { show("home"); return; }
-  const finishedAll = ses.sets.length >= SETS;
-  // Leaving before the session ends = PATIENT_QUIT: the agent learns that the last decision led to quitting (quit penalty)
-  if (quit && !finishedAll && ses.learner) {
-    const p = partial || { done: 0, hits: 0, totalMs: 0, qualities: [] };
-    ses.learner.quit(observationOf({ difficulty: ses.difficulty, done: p.done, hits: p.hits, totalTimeMs: p.totalMs, quality: setQuality(p.qualities), quit: true }));
+  if (!ses) { show("home"); return; }
+  // Leaving before the session ends = PATIENT_QUIT: the agent learns that the last decision led to quitting (quit penalty).
+  // A full set still waiting for the arm to be lowered is closed first as a completed set (session.js, AUD-001 F-01).
+  if (quit) {
+    const { learningError } = endSessionEarly(ses, state.setStats, SETS);
+    if (learningError) console.error("the agent could not learn from the early end; the session is still saved", learningError);
   }
+  if (ses.sets.length === 0) { show("home"); return; }
+  const finishedAll = ses.sets.length >= SETS;
 
   const reps = ses.sets.reduce((a, s) => a + s.reps, 0);
   const hits = ses.sets.reduce((a, s) => a + s.hits, 0);
@@ -787,8 +777,10 @@ async function finishSession({ quit = false } = {}) {
   // Save to Firebase: the session + the arm's new difficulty (the next session continues from it)
   try {
     const saving = data.saveSession(record, ses.difficulty);
-    const agentSaving = ses.learner
-      ? data.saveAgent(ses.side, ses.learner.agent.toJSON()).catch((err) => console.warn("agent not saved (check the Firestore rules for /agents)", err))
+    const agentJson = agentToSave(ses); // null if the stored agent could not be read (never overwrite it)
+    if (ses.learner && !agentJson) console.warn("agent not saved: the stored agent could not be read at the start of this session");
+    const agentSaving = agentJson
+      ? data.saveAgent(ses.side, agentJson).catch((err) => console.warn("agent not saved (check the Firestore rules for /agents)", err))
       : Promise.resolve();
     const writes = Promise.all([saving, agentSaving]);
     const status = await data.settle(writes); // a quick failure throws → the catch below

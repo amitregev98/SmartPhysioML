@@ -45,9 +45,9 @@ def test_enum_is_not_an_int_and_indices_round_trip() -> None:
     for a in Action:
         assert action_at(action_index(a)) is a
     with pytest.raises(TypeError):
-        action_index(1)  # type: ignore[arg-type]
+        action_index(1)  # pyright: ignore[reportArgumentType]  # invalid-input: a plain int is not an Action and must raise TypeError
     with pytest.raises(TypeError):
-        action_at(True)  # type: ignore[arg-type]
+        action_at(True)
     for bad in (-1, 7):
         with pytest.raises(IndexError):
             action_at(bad)
@@ -94,6 +94,6 @@ def test_state_boundaries_against_sim_config() -> None:
         assert not config.is_valid_state(bad)
     for bad_level in (1.0, True, "1", None):
         with pytest.raises(TypeError):
-            DifficultyState(bad_level, 0, 0)  # type: ignore[arg-type]
+            DifficultyState(bad_level, 0, 0)  # pyright: ignore[reportArgumentType]  # invalid-input: float, bool, str and None levels must raise TypeError
     with pytest.raises(ValueError):
         DifficultyState(-1, 0, 0)

@@ -387,7 +387,7 @@ def test_profile_at_session_reproduces_the_capacity_formula(n):
     for bad in (-1, True, 1.0):
         with pytest.raises((TypeError, ValueError)):
             # S-2: negative test; True and 1.0 are deliberately not ints and the call must raise.
-            profile_at_session(base, bad)  # pyright: ignore[reportArgumentType]
+            profile_at_session(base, bad)  # pyright: ignore[reportArgumentType]  # invalid-input: True and 1.0 are not ints (S-2 above) and the call must raise
 
 
 # --- 5. invariants and statistics on the quick run ----------------------------------------------------

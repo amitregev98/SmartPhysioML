@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from backend.core.actions import Action, difficulty_direction
-from backend.core.difficulty import DifficultyState, simulation_example_config
+from backend.core.difficulty import DifficultyState, ExerciseSettings, simulation_example_config
 from backend.core.performance import simulation_example_performance_config
 from backend.core.transitions import valid_actions
 from backend.rl.model_b import ModelBStateSpace
@@ -16,7 +16,7 @@ from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace, action_index
 from backend.safety.constraints import NoHarderAfterLowAccuracyConstraint, SafetyContext
 from backend.safety.gate import SafetyGate
 from backend.training.model_b_runner import run_episode_model_b
-from tests.test_training_runner import FakePatient, SpyAgent, greedy_config, training_config
+from tests.test_training_runner import FakePatient, FakeResult, SpyAgent, greedy_config, training_config
 
 DIFFICULTY = simulation_example_config()
 THRESHOLD = 0.6  # [SIM] example, equal to the Model B LOW threshold
@@ -62,7 +62,7 @@ def test_guard_rejects_invalid_thresholds(bad: float) -> None:
 
 def test_guard_rejects_non_numeric_threshold() -> None:
     with pytest.raises(TypeError):
-        NoHarderAfterLowAccuracyConstraint("0.6")  # type: ignore[arg-type]
+        NoHarderAfterLowAccuracyConstraint("0.6")  # pyright: ignore[reportArgumentType]  # invalid-input: a string threshold must be rejected
 
 
 @pytest.mark.parametrize("bad", [-0.01, 1.01, math.nan])
@@ -78,9 +78,9 @@ def test_context_accuracy_defaults_to_none() -> None:
 class LowAccuracyPatient(FakePatient):
     """Completes every set but hits only 1 target in 3 (accuracy below the guard)."""
 
-    def perform_set(self, settings):  # type: ignore[no-untyped-def]
+    def perform_set(self, settings: ExerciseSettings) -> FakeResult:
         result = super().perform_set(settings)
-        return type(result)(replace(result.observation, target_accuracy=0.33))
+        return FakeResult(replace(result.observation, target_accuracy=0.33))
 
 
 def test_model_b_runner_never_executes_a_harder_action_after_a_low_set() -> None:

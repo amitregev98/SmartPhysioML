@@ -46,6 +46,7 @@
 | [CODE_MAP](CODE_MAP.md) | כשמחפשים קובץ, מחלקה או בדיקה |
 | [HANDS_ON_GUIDE](HANDS_ON_GUIDE.md) | כדי להריץ ולשנות פרמטרים בעצמכם, 12 תרגילים |
 | [EXPERIMENTS_GUIDE](EXPERIMENTS_GUIDE.md) | כדי לקרוא את תוצאות הניסוי ולדעת מה אסור להסיק מהן |
+| [Q_LEARNING_VALIDATION](Q_LEARNING_VALIDATION.md) | אימות Q-Learning בשלב 2 (ALG-002): מה נבדק, מה יצא ולמה אין טענת התכנסות לסימולטור |
 | [DESIGN_DECISIONS](DESIGN_DECISIONS.md) | כשנשאלים "למה ככה" ומה החלופות (D-022..D-044) |
 | [DEFENSE_QUESTIONS](DEFENSE_QUESTIONS.md) | להכנה לשאלות הגנה, 36 שאלות עם תשובות |
 | [GLOSSARY](GLOSSARY.md) | כשמונח לא ברור |

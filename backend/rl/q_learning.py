@@ -37,11 +37,12 @@ Epsilon schedule: epsilon_k = max(eps_min, eps0 * d^k), k = number of decays so 
 
 import math
 from dataclasses import dataclass
+from typing import TypeGuard
 
 import numpy as np
 
 
-def _is_plain_int(value: object) -> bool:
+def _is_plain_int(value: object) -> TypeGuard[int]:
     """True for an int that is not a bool."""
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -233,16 +234,16 @@ class QLearningAgent:
     def _check_state(self, name: str, index: object) -> int:
         if not _is_plain_int(index):
             raise TypeError(f"{name} must be an int, got {index!r}")
-        if not 0 <= index < self._n_states:  # type: ignore[operator]
+        if not 0 <= index < self._n_states:
             raise IndexError(f"{name} {index} is outside 0..{self._n_states - 1}")
-        return index  # type: ignore[return-value]
+        return index
 
     def _check_action(self, index: object) -> int:
         if not _is_plain_int(index):
             raise TypeError(f"action must be an int, got {index!r}")
-        if not 0 <= index < self._n_actions:  # type: ignore[operator]
+        if not 0 <= index < self._n_actions:
             raise IndexError(f"action {index} is outside 0..{self._n_actions - 1}")
-        return index  # type: ignore[return-value]
+        return index
 
     def _check_mask(self, mask: object) -> np.ndarray:
         if not isinstance(mask, np.ndarray) or mask.dtype != np.bool_:

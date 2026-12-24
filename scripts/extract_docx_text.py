@@ -16,6 +16,7 @@ not extracted, so check figures and equations against the original document.
 from __future__ import annotations
 
 import argparse
+import io
 import re
 import sys
 import zipfile
@@ -48,7 +49,17 @@ def extract_text(docx_path: Path) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
 
+def _utf8_output() -> None:
+    """Make stdout and stderr UTF-8 so a non-ASCII output path never raises UnicodeEncodeError on a
+    legacy Windows code page (INT-001 review R-4). Standard library only, because this script runs
+    with `python -I` (a copy of `experiments.console.use_utf8_output`)."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.encoding.lower().replace("-", "") != "utf8":
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_output()
     summary = __doc__.splitlines()[0] if __doc__ else None  # __doc__ is None under python -OO
     parser = argparse.ArgumentParser(description=summary)
     parser.add_argument("source", type=Path, help="input .docx file")

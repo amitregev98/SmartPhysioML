@@ -24,6 +24,13 @@ Which actions the agent may choose and bootstrap over (the "selection mask"):
 
 What the agent receives: integers, one float, two booleans and boolean arrays. The runner
 reads only the `observation` of a played set, never any hidden simulator data.
+
+Since INT-001 (AUD-002 B-01, B-02) the loop gives the safety context the observable target
+accuracy of the set just played (`SafetyContext.last_target_accuracy`), so accuracy-based
+constraints (D-048, D-055) are enforced here too, and the reward receives
+`difficulty_changed = (executed action is not KEEP)`, so an optional change cost (D-050) is
+charged. With the default gate (no accuracy-based constraint) and the default change cost 0
+both are no-ops and every result is unchanged.
 """
 
 import math
@@ -37,11 +44,12 @@ import numpy as np
 from backend.core.actions import Action
 from backend.core.difficulty import DifficultyConfig, DifficultyState, ExerciseSettings
 from backend.core.transitions import apply_action, valid_actions
-from backend.reward import ObservedSetPerformance, RewardConfig, RewardOutcome, reward_for_step
+from backend.reward import ObservedSetPerformance, RewardConfig, RewardOutcome, RewardStrategy
 from backend.rl.episode import StepOutcome, TerminationReason, TransitionResult, make_transition
 from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace, action_at, action_index, action_mask
 from backend.safety.constraints import SafetyContext
 from backend.safety.gate import SafetyGate
+from backend.training.reward_dispatch import advance_reference, initial_reference, step_reward
 
 
 class MaskMode(Enum):
@@ -69,8 +77,15 @@ class TrainingConfig:
     episodes: int  # >= 1
     mask_mode: MaskMode = MaskMode.PERMITTED
     epsilon_decay_trigger: EpsilonDecayTrigger = EpsilonDecayTrigger.SUCCESSFUL_EPISODE
+    # Experimental, non-default reward strategy (DEV-009, D-064). None = the default reward.
+    reward_strategy: RewardStrategy | None = None
 
     def __post_init__(self) -> None:
+        if self.reward_strategy is not None:
+            if not isinstance(self.reward_strategy, RewardStrategy):
+                raise TypeError(f"reward_strategy must be a RewardStrategy or None, got {self.reward_strategy!r}")
+            if self.reward_strategy.base != self.reward:
+                raise ValueError("reward_strategy.base must equal TrainingConfig.reward (one source of base weights)")
         for name, value in (("sets_per_session", self.sets_per_session), ("episodes", self.episodes)):
             if not isinstance(value, int) or isinstance(value, bool):
                 raise TypeError(f"{name} must be an int, got {value!r}")
@@ -290,9 +305,13 @@ def run_episode(
             agent.decay_epsilon()
         return EpisodeLog(episode=episode, first_set_quit=True, steps=())
 
+    reference = initial_reference(config, first.observation)  # history score; None unless a strategy uses it
+    # The observable accuracy of the set just played goes to the safety context, so constraints
+    # that need it (D-048, D-055) are applied here as in the Model B runner (INT-001, AUD-002 B-02).
+    last_accuracy = first.observation.target_accuracy
     steps: list[StepRecord] = []
     for t in range(1, n_sets):  # decision t is taken after set t
-        context = SafetyContext(completed_sets=t)
+        context = SafetyContext(completed_sets=t, last_target_accuracy=last_accuracy)
         mask = selection_mask(state, context, gate, config, config.mask_mode)
         state_index = space.index_of(state)
         epsilon = agent.epsilon
@@ -317,14 +336,23 @@ def run_episode(
             safety_stop=stop,
         )
         outcome = reward_outcome_of(transition)
-        reward = reward_for_step(observation, outcome, config.reward).total
+        reward = step_reward(
+            config,
+            observation=observation,
+            outcome=outcome,
+            state=state,
+            next_state=next_state,
+            reference=reference,
+            difficulty_changed=executed is not Action.KEEP,  # D-050 change cost (AUD-002 B-01)
+        )
 
         # Mask of the next state, exactly as the agent will see it at the next decision.
         # A terminal step has no next decision and no bootstrap, so it gets None.
         if transition.is_terminal:
             next_mask = None
         else:
-            next_mask = selection_mask(next_state, SafetyContext(completed_sets=t + 1), gate, config, config.mask_mode)
+            next_context = SafetyContext(completed_sets=t + 1, last_target_accuracy=observation.target_accuracy)
+            next_mask = selection_mask(next_state, next_context, gate, config, config.mask_mode)
         next_index = space.index_of(next_state)
         agent.learn(
             state_index,
@@ -357,7 +385,9 @@ def run_episode(
         )
         if transition.ends_episode:
             break
+        reference = advance_reference(config, reference, observation)
         state = next_state
+        last_accuracy = observation.target_accuracy
 
     last_outcome = steps[-1].reward_outcome
     if config.epsilon_decay_trigger is EpsilonDecayTrigger.EVERY_EPISODE or (
@@ -365,6 +395,22 @@ def run_episode(
     ):
         agent.decay_epsilon()
     return EpisodeLog(episode=episode, first_set_quit=False, steps=tuple(steps))
+
+
+def _check_strategy_discount(agent: LearningAgent, config: TrainingConfig) -> None:
+    """A strategy with a `discount` (C4) must use the learner's discount (D-064).
+
+    The check runs only where the agent exposes `config.discount` (both agents do); an agent
+    that exposes none is not checked.
+    """
+    strategy_discount = getattr(config.reward_strategy, "discount", None)
+    agent_discount = getattr(getattr(agent, "config", None), "discount", None)
+    if strategy_discount is None or agent_discount is None:
+        return
+    if strategy_discount != agent_discount:
+        raise ValueError(
+            f"reward strategy discount {strategy_discount!r} differs from the agent's discount {agent_discount!r}"
+        )
 
 
 def run_training(
@@ -381,6 +427,8 @@ def run_training(
         raise ValueError(f"agent has {agent.n_states} states, the configuration has {space.size}")
     if agent.n_actions != NUMBER_OF_ACTIONS:
         raise ValueError(f"agent has {agent.n_actions} actions, expected {NUMBER_OF_ACTIONS}")
+
+    _check_strategy_discount(agent, config)
 
     # The agent's counters are running totals over its whole life. A reused agent (DEV-008)
     # must not leak earlier runs into this log, so the log reports the DIFFERENCE of this run.

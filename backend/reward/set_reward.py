@@ -173,7 +173,7 @@ class ChallengeShapingConfig:
             raise ValueError("the band must satisfy 0 <= band_low <= band_high <= 1")
         if isinstance(self.floor, bool) or not isinstance(self.floor, (int, float)):
             raise TypeError(f"floor must be a real number, got {self.floor!r}")
-        if not math.isfinite(self.floor) or not -1.0 <= self.floor <= 0.0:
+        if not _is_finite_number(self.floor) or not -1.0 <= self.floor <= 0.0:  # no OverflowError (B-04)
             raise ValueError(f"floor must be in [-1, 0], got {self.floor!r}")
         ramp_high = ramp if self.ramp_high is None else _config_real("ramp_high", self.ramp_high, positive=True)
         object.__setattr__(self, "weight", weight)

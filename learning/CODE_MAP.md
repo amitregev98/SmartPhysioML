@@ -44,6 +44,7 @@ experiments/
   reward_curves.py           אבחון reward: עקומות ודוגמאות מחושבות (אופציונלי: SVG)
   train_agent.py             אימון סוכן מול מטופל מדומה (CLI)
   run_experiments.py         הניסוי המלא (CLI) + analysis.py (סטטיסטיקה) + svg_plot.py (גרפים)
+  console.py                 (INT-001) use_utf8_output: stdout/stderr ב-UTF-8 לכל כלי ה-CLI
 tests/                       ראה §3
   review/                    בדיקות עצמאיות של ה-Reviewer
 learning/                    חומר הלימוד הזה
@@ -250,6 +251,76 @@ results/                     פלטי ניסוי ותרגילים (מתעלם מ
 | בדיקות | `tests/test_run_experiments.py`, `tests/test_experiment_analysis.py`, `tests/test_svg_plot.py`, `tests/review/test_dev008_independent.py` |
 | מגבלות | D-040..D-044 (Proposed). כל התוצאות סינתטיות. ראה `EXPERIMENTS_GUIDE.md` |
 
+### 2.19 `experiments/mdp_validation.py` (חדש ב-ALG-001)
+| שורה | תוכן |
+|------|------|
+| דגלים | `--seed` (ברירת מחדל 2026), `--sessions` (4000), `--bootstrap` (1000), `--out-dir` (ברירת מחדל `results/alg001`) |
+| עיבוד | kernel מדויק של תוצאת סט בסימולטור (פרישה, פגיעות Poisson-binomial, עייפות), quadrature על השונות היומית, kernel אמפירי של Model B, מדידות Markov (היסטוריה, בתוך MEDIUM, זמן מול עייפות, הבדלים בין פרופילים), ניתוח קריאה-בלבד של ה-prior, ו-R4 תיאורי |
+| פלט | `mdp_validation.json` תחת `--out-dir` ודוח ל-stdout. אופציונלי: שום ריצת ברירת מחדל לא קוראת לו |
+| קשרים | מייבא את `backend/simulation`, `backend/training`, `backend/rl`, `backend/safety`, `backend/reward`; numpy וספריית התקן בלבד |
+| בדיקות | `tests/test_mdp_reference_kernel.py`, `tests/test_mdp_markov_property.py`, `tests/test_mdp_model_b.py` ועוד (ראו מפת הבדיקות) |
+| מגבלות | כל המספרים `[SIM]` ותיאוריים; D-068..D-074 (Proposed) |
+
+### 2.20 `experiments/state_representation.py` (חדש ב-ALG-001 Cycle 2)
+| שורה | תוכן |
+|------|------|
+| דגלים | `--quick` (הרצה זעירה לבדיקות), `--out-dir` (ברירת מחדל `results/alg001/state_representation`), `--budget` (דריסה לאבחון בלבד) |
+| עיבוד | ניסוי רשום-מראש: שבעה arms (B0, Bt, BF, BH, BO אורקל שאינו ניתן לפריסה, B0-term, B0-true). כיול נקודות החיתוך של מדד העייפות, pilot של זמן וכלל תקציב, כתיבת `config.json` לפני האימון, אימון Dyna-Q לכל arm ו-replicate, הערכה קפואה בלי מגנים ועם מגנים, CI ב-bootstrap והכרעות HR-1..HR-7 |
+| פלט | `config.json`, `runs.csv`, `summary.csv`, `differences.csv`, `hypotheses.csv`, `learning_curves.csv`, `timing.csv`, `calibration.csv`, `raw/`, גרפי SVG, `summary.md` |
+| קשרים | runner מראה של `backend/training/model_b_runner.py`; לא משנה את ה-backend |
+| בדיקות | `tests/test_state_representation.py` |
+| מגבלות | `[SIM]` ותיאורי בלבד; D-075 (Proposed); אימוץ ייצוג מצב הוא החלטה אקדמית (DR-8) |
+
+### 2.21 `experiments/q_learning_validation.py` (חדש ב-ALG-002)
+| שורה | תוכן |
+|------|------|
+| דגלים | `--seed` (2026), `--out-dir` (ברירת מחדל `results/alg002/reference`), `--workers` (2), `--quick`, `--no-svg`, `--prereg-only` (כותב רק את `config.json` עם Q*, הפערים ו-B), `--pilot` |
+| עיבוד | שלוש סביבות ייחוס סינתטיות עם Q* ידוע (E1 דטרמיניסטית, E2 סטוכסטית, E3 סטוכסטית עם פער גדול), value iteration, אורקל עצמאי `oracle_update`, 220 ריצות של `QLearningAgent` (תנאי התנהגות × Q0, 10 seeds, 100 000 עדכונים), כללי קבלה RA-1..RA-5 |
+| פלט | `config.json`, `curves.csv`, `final.csv`, `acceptance.csv`, `summary.md`, `timing.csv`, גרפי SVG |
+| קשרים | מייבא רק את `backend/rl/q_learning.py` (הסוכן הנבדק) ואת `experiments/svg_plot.py`; האורקל וה-value iteration לא מייבאים את `backend.rl` |
+| בדיקות | `tests/test_alg002_reference_experiment.py`, `tests/test_alg002_bellman_oracle.py` |
+| מגבלות | הסביבות אינן מודל של מטופלים; D-077, D-079 (Proposed) |
+
+### 2.22 `experiments/q_learning_usefulness.py` (חדש ב-ALG-002)
+| שורה | תוכן |
+|------|------|
+| דגלים | פקודה `curve` / `r12` / `sweep` / `pilot`; `--seed`, `--out-dir`, `--curve-dir` (ל-`r12`), `--workers`, `--quick`, `--no-svg` |
+| עיבוד | Q-Learning טהור (בלי planning) מאומן כמו `pretrain` של `scripts/pretrain_web_agent.py`, הערכה קפואה בתקציבים 0..30000 עם ובלי מגנים, baselines (fixed_start, rule, random), מדדים בלתי תלויים בתשואת הסוכן, U1..U5, E-U0, אבחון R-12 (E-R12a..d) וסריקת היפר-פרמטרים |
+| פלט | `results/alg002/usefulness/` (`cells.csv`, `summary.csv`, `learner_state.csv`, `results.json`, `qtables.json`, SVG), `results/alg002/r12/`, `results/alg002/sweep/` |
+| קשרים | טוען את `scripts/pretrain_web_agent.py` עם importlib לקריאת הגדרות בלבד; קורא את ה-prior לקריאה בלבד |
+| בדיקות | `tests/test_alg002_usefulness_experiment.py` |
+| מגבלות | `[SIM]`; 5 seeds ו-CI גסים; D-077, D-078 (Proposed) |
+
+### 2.23 `experiments/root_causes.py` (חדש ב-ALG-003E)
+| שורה | תוכן |
+|------|------|
+| דגלים | `--out-dir` (ברירת מחדל `results/alg003e/root_causes`), `--quick`, `--workers` (2) |
+| עיבוד | שער שחזור E0 (ה-prior המחויב, הכלל ו-fixed מול הטבלה שפורסמה; ממוצע טבלאות ה-seeds המקוריים מול ה-prior), פירוק המדד E1 והוכחות M1..M5, מגנים בהערכה E2, ניתוח ה-reward E3 (kernel מדויק), מטופלים counterfactual (שאינם פרופילים של הסימולטור) E4, אימון משוחזר E5 (B0, G-train, Q0, checkpoints), ensemble E6, אימון מול ריצה E7, ציטוט ALG-001 Cycle 2 ב-E8; רישום מראש, pilot, כלל עצירה ו-watchdog |
+| פלט | `preregistration.json`, `summary.csv`, `differences.csv`, `hypotheses.csv`, `attribution.csv`, `runs.csv`, `timing.csv`, `e0.json`, קבצי `e1_*`..`e8_*`, SVG |
+| קשרים | טוען את `scripts/pretrain_web_agent.py` ו-`scripts/evaluate_web_agent.py` עם importlib; קורא את ה-prior לקריאה בלבד; משתמש ב-`experiments/mdp_validation.py` וב-`experiments/profile_audit.py` |
+| בדיקות | `tests/test_alg003e_root_causes.py` |
+| מגבלות | `[SIM]`; המדד המקורי ראשון, S1..S3 עמודות SENSITIVITY בלבד; D-090, D-091 (Proposed) |
+
+### 2.24 `experiments/profile_audit.py` (חדש ב-ALG-003E)
+| שורה | תוכן |
+|------|------|
+| דגלים | `--out-dir` (ברירת מחדל `results/alg003e/profiles`), `--quick` |
+| עיבוד | טבלת 13 פרמטרים × 6 פרופילים מתוך `get_profile` עם שורת התפקיד ב-`patient.py`, מפות מדויקות לכל 60 רמות הקושי, 15 בדיקות טענה (kernel מדויק ו-Monte Carlo עם seed), וגם תוחלת ה-reward לצעד אחד ששימשה ב-E3 |
+| פלט | `profile_parameters.csv`, `profile_maps.csv`, `claims.csv`, `claims.json`, `band_map_set1.svg`, `timing.csv` |
+| קשרים | ה-kernel של `experiments/mdp_validation.py`; `backend.simulation`, `backend.reward` לקריאה בלבד |
+| בדיקות | `tests/test_alg003e_profile_audit.py` |
+| מגבלות | שום ערך פרופיל לא שונה; D-092 (Proposed); תיעוד: `docs/PROFILE_AUDIT.md` |
+
+### 2.25 `experiments/empirical_dyna.py` ו-`experiments/dyna_validation.py` (חדש ב-ALG-003)
+| שורה | תוכן |
+|------|------|
+| דגלים | `dyna_validation`: `--pilot` (E0, כותב `pilot.json`), ריצה מלאה (דורשת `pilot.json`, מפעילה את כלל הצמצום), `--smoke`, `--seed`, `--out-dir` (ברירת מחדל `results/alg003`), `--workers` (עד 2), `--no-svg` |
+| עיבוד | `EmpiricalDynaQAgent`: Dyna-Q עם מודל אמפירי (ספירות לכל תוצאה, הגרלה לפי N/N(s,a)), ניסיוני בלבד (D-083). `dyna_validation`: E1 סביבות ייחוס (ENV-D/S/C), E2 למידה בסימולטור, E3 מטופל משתנה, E4 למידה מקוונת מה-prior, E5 תאומים עם תצפית חריגה, E6 שגיאת המודל מול ה-kernel המדויק, E7 בטיחות, E8 עלות; השערות H0..H8 |
+| פלט | `config.json` (לפני האימון), `pilot.json`, `dyna_validation.json`, `e1..e6.csv`, `best_budget.csv`, `hypotheses.json`, `summary.md`, SVG |
+| קשרים | `backend.rl.dyna_q`, `backend.rl.q_learning`, runner של Model B, עזרי ההערכה של `experiments/q_learning_usefulness.py`, ה-kernel של `experiments/mdp_validation.py`; ה-prior לקריאה בלבד. שום דבר ב-`backend/` לא מייבא אותם |
+| בדיקות | `tests/test_empirical_dyna.py`, `tests/test_dyna_validation_experiment.py`, `tests/test_dyna_q_validation.py`, `tests/test_alg003_web.py` (node: `docs/tests/dyna_validation.test.mjs`, `docs/tests/persistence.test.mjs` עם fake של Firebase תחת `docs/tests/fakes/`) |
+| מגבלות | `[SIM]`; תקציבי E2 נמוכים בהרבה מאימון ה-prior; ה-fake לא בודק את ה-SDK ואת `firestore.rules` (אין Emulator); D-082..D-087 (Proposed) |
+
 ## 3. מפת בדיקות
 
 הפקודה: `.venv\Scripts\python.exe -m pytest`. המספר בטבלה הוא מספר פונקציות `test_`; פרמטריזציה מגדילה את סך הבדיקות (1722 בזמן הכתיבה, 2026-12-05; המספר העדכני נמצא רק ב-[CURRENT_STATE](CURRENT_STATE.md), ומספרי הקבצים בטבלה נבדקים בבדיקה אוטומטית). (עודכן ב-EDU-002) הטבלה כוללת את כל הקבצים של אבן הדרך השנייה.
@@ -272,8 +343,8 @@ results/                     פלטי ניסוי ותרגילים (מתעלם מ
 | `tests/test_training_runner.py` (30) | `training.runner` | סשן מלא, מסכות, override, נטישה בסט הראשון, שחזוריות, זרמי הגרלה |
 | `tests/test_evaluation_protocol.py` (16) | `training.evaluation` | הערכה קפואה לא משנה את הסוכן, סכמת seeds, אימון בחלקים שווה לריצה אחת |
 | `tests/test_rule_baseline.py` (11) | `training.baselines` | ספים, סדרי פעולות, התחשבות במסכה |
-| `tests/test_experiment_analysis.py` (20) | `experiments.analysis` | `difficulty_index`, bootstrap, פסקי השערות, CSV |
-| `tests/test_run_experiments.py` (20) | `experiments.run_experiments` | ריצה מהירה, קבצי פלט, דטרמיניזם, בדיקות שפיות, caveats |
+| `tests/test_experiment_analysis.py` (21) | `experiments.analysis` | `difficulty_index`, bootstrap, פסקי השערות, CSV |
+| `tests/test_run_experiments.py` (23) | `experiments.run_experiments` | ריצה מהירה, קבצי פלט, דטרמיניזם, בדיקות שפיות, caveats |
 | `tests/test_svg_plot.py` (8) | `experiments.svg_plot` | גרפי SVG תקינים |
 | `tests/test_train_agent_demo.py` (13) | `experiments.train_agent` | הדגלים, הדפסות, שחזוריות |
 | `tests/test_demo_simulation.py` (4) | `experiments.demo_simulation` | ההדגמה רצה ושחזורית |
@@ -282,6 +353,32 @@ results/                     פלטי ניסוי ותרגילים (מתעלם מ
 | `tests/test_learning_docs.py` (35) | `learning/` | בדיקות מכניות של חומר הלימוד: Mermaid (מבני בלבד, בלי רינדור) ובקרות שליליות, קישורים, נתיבים, הפניות סמלים דרך `ast`, קטעי source מצוטטים, פרטיות, מבנה הקבצים, מספרים ב-EXPERIMENTS_GUIDE, תרגילי HANDS_ON_GUIDE, שאלות הגנה, START_HERE, CURRENT_STATE, ושהמספרים בטבלה הזו תואמים לספירת פונקציות `test_` בפועל |
 | `tests/test_learning_examples.py` (15) | `learning/` | דוגמאות מחושבות עם הקוד האמיתי (W-1..W-12) והעובדה שהקבוע מופיע במסמך |
 | `tests/test_workflow_infrastructure.py` (55) | תשתית הפיתוח | הוק בעלות קבצים, הגדרות סוכנים (לא קשור ל-MDP) |
+| `tests/test_reward_strategies.py` (15) | `reward.strategies` | (INT-001) אסטרטגיות C1-C4: פירוק מדויק לרכיבים כולל `change_cost`, זהות kappa = 0, חסם overflow, רישום וולידציה |
+| `tests/test_reward_dispatch.py` (12) | `training.reward_dispatch` | (INT-001) מסלול ברירת המחדל, העברת `difficulty_changed`, ריצה מלאה עם kappa = 0, שמירת ה-discount, דגלי CLI |
+| `tests/test_difficulty_index.py` (3) | `core.difficulty` | (INT-001) `difficulty_index` ב-core, אותו אובייקט ב-`experiments.analysis`, ערכים בכל 60 המצבים |
+| `tests/test_int001_compat.py` (8) | `training.model_b_runner`, `rl.q_learning` | (INT-001) Model B דוחה אסטרטגיות, סוכן חמדן מוקלד, מיזוג `q_learning.py`, ייבוא בתהליך נקי |
+| `tests/test_int001_fixes.py` (17) | runners, `safety`, `scripts/` | (INT-001) תיקוני AUD-002: change cost ב-Model A, מגני דיוק בכל ה-runners, ValueError במקום OverflowError, `--help` בלי תופעות לוואי, UTF-8 |
+| `tests/test_cli_console_encoding.py` (7) | `experiments.console`, כל `scripts/` וכל CLI של `experiments/` | (INT-001 Cycle 2) `--help` בתהליך נפרד עם cp1252 מסתיים ב-0 ולא כותב קבצים; ה-helper עצמו |
+| `tests/test_mdp_model_a.py` (8) | `core`, `rl.spaces`, `safety` | (ALG-001) 326 זוגות חוקיים, פינות ופנים, bijection של האינדקס, BFS (מרחק L1, 4 מצבים שאינם ישיגים במפגש אחד), דוגמאות, aliasing של המסכה עם מגנים ב-Model A (F-5) |
+| `tests/test_mdp_model_b.py` (10) | `rl.model_b`, `core.performance`, `training.model_b_runner` | (ALG-001) 180 מצבים ו-978 זוגות, תמיכת המעברים, המסכה פונקציה של (d, p) עם בקרה שלילית, גבולות רציונליים מדויקים, טבלת גרעיניות (F-13), רגרסיה ל-F-6 (D-071) |
+| `tests/test_mdp_reference_kernel.py` (9) | `simulation.patient`, `experiments/mdp_validation.py` | (ALG-001) נרמול ה-kernel המדויק, התאמה לסימולטור (4 סיגמה ו-chi-square, seeds 101-106), quadrature |
+| `tests/test_mdp_markov_property.py` (6) | runners, הסימולטור | (ALG-001) הוכחות מדויקות שאינן Markov: אינדקס הסט, היסטוריה, אי-סטציונריות, גבול D-052; דיוק אף פעם לא None בהחלטה |
+| `tests/test_mdp_episode_semantics.py` (11) | `rl.episode`, runners, `rl.dyna_q`, `scripts/pretrain_web_agent.py` | (ALG-001) כל שורות טבלת terminal/truncated, פרישה בסט הראשון, N = 2, F-9, F-10 |
+| `tests/test_reference_mdp_learning.py` (14) | `rl.q_learning`, `rl.dyna_q`, runners | (ALG-001) MDP ייחוס R1-R4 שנפתרים ב-value iteration: הסוכן מוצא את Q* ואת pi*, aliasing בזמן (R3, ב-Cycle 2 גם השוואה על אותם episodes), ו-Q0 אופטימי שמחייב max ממוסך (R-5) |
+| `tests/test_state_representation.py` (20) | `experiments/state_representation.py`, `training.model_b_runner` | (ALG-001 Cycle 2) שער השקילות מול ה-runner של Model B ומול האימון המוקדם (ביט-לביט), מקודדי המצב, מדד העייפות, גבול TRUE_NEXT, המדדים, כלל התקציב, והרצת `--quick` |
+| `tests/test_mdp_python_js_consistency.py` (5) | `docs/js/model/model_a.js` (קריאה בלבד), `docs/js/reward.js` | (ALG-001) שוויון ספים (D-072), קבועי ה-prior, ה-fsum של JS מול `math.fsum` (F-11) |
+| `tests/test_alg002_bellman_oracle.py` (16) | `rl.q_learning`, `experiments/q_learning_validation.py` | (ALG-002) חישובי יד HC-1..HC-6, השוואה ביט-לביט מול אורקל עצמאי, terminal/truncated/continue, מסכות, מרווח אינווריאנטי ו-overflow |
+| `tests/test_alg002_exploration_ties.py` (7) | `rl.q_learning`, `training.model_b_runner` | (ALG-002) תדירויות ε-greedy (5σ ו-χ²), ערכי לוח הזמנים של ε, טריגרים של דעיכה ב-Model B, שבירת שוויון, מצב 27 של ה-prior |
+| `tests/test_alg002_persistence_resets.py` (8) | `rl.q_learning`, `scripts/pretrain_web_agent.py` (מודול פרטי) | (ALG-002) שמירה וטעינה, C-8, שחזוריות, אין איפוס בין חצאי אימון, מוני האימון המוקדם ו-C-11 |
+| `tests/test_alg002_js_q_learning.py` (5) | `docs/js/rl.js`, `docs/js/learner.js` דרך `tests/js/alg002_rl_checks.mjs` | (ALG-002) JS מול האורקל ביט-לביט, מסכות, סטטיסטיקת ε ושוויון, מצב 27, שמירה (C-9, C-10); מדולג בלי node |
+| `tests/test_alg002_reference_experiment.py` (8) | `experiments/q_learning_validation.py` | (ALG-002) E1 מול ערכי יד, כלל הרישום של E3, האורקל, מצב `--quick` שחזורי ובלתי תלוי במספר ה-workers |
+| `tests/test_alg002_usefulness_experiment.py` (7) | `experiments/q_learning_usefulness.py` | (ALG-002) דגלי tie/untrained, הגדרת מדד IV הקיימת, זהות הפרוטוקול, SC-1, מצב `--quick` של curve, r12 ו-sweep |
+| `tests/test_alg003e_root_causes.py` (20) | `experiments/root_causes.py` | (ALG-003E) גבולות הסיווג, פינות מתוך `valid_actions`, שקילות המדד מול `evaluate_web_agent._evaluate`, M1/M2/M3/M5, וריאנטי הרגישות, שקילות ביט-לביט של לולאת האימון, ה-prior לקריאה בלבד, ריצת `--quick` דטרמיניסטית |
+| `tests/test_dyna_q_validation.py` (13) | `rl.dyna_q`, `training.model_b_runner`, ה-prior | (ALG-003) זהות (1−α)^(1+K) ונוסחת הבינום, מסכות בתכנון, אחידות ההגרלה, n=0 שווה ל-Q-Learning ברמת ה-runner, terminal/truncated, זרמי הגרלה, ה-prior בלי מודל, זוגות שלא נצפו, pickle/deepcopy |
+| `tests/test_empirical_dyna.py` (10) | `experiments/empirical_dyna.py` | (ALG-003) ספירות, χ² של ההגרלה, זהות ביט-לביט ל-ALL_OUTCOMES, מסכות ו-flags, שום ייבוא מ-backend |
+| `tests/test_dyna_validation_experiment.py` (14) | `experiments/dyna_validation.py` | (ALG-003) עותקי R1/R2, יעד E6 מדויק מול סימולציה ונוסחת 1−Σp², מונה הבטיחות, כלל הצמצום, דטרמיניזם, ריצת `--smoke`; Cycle 2: כללי ההכרעה קוראים את תוויות `overall_verdict` (R-1), `--reanalyse` מ-`raw.pkl`, ממוצע בלי אזהרת empty slice |
+| `tests/test_alg003_web.py` (2) | `docs/js/rl.js`, `learner.js`, `session.js`, `data.js` | (ALG-003) עוטף את בדיקות ה-node (P-1..P-13 עם fake של Firebase) ו-PY-3; מדולג בלי node |
+| `tests/test_alg003e_profile_audit.py` (9) | `experiments/profile_audit.py` | (ALG-003E) הטבלה מתוך `get_profile`, ה-kernel, נורמל חתוך מול MC, איבר ה-challenge, סט וקטורי זהה לסימולטור האמיתי, אינווריאנטיות לזווית, בדיקות הטענות |
 | `tests/review/test_dev00{2,3,4,5,6,7,8}_independent.py` | core / safety / simulation / reward / q_learning / dyna_q / ניסוי | בדיקות עצמאיות של ה-Reviewer, נשארות כהגנה מפני רגרסיה (D-019 Approved) |
 
 סגנון: בדיקות של **תכונות** (פעולות חוקיות, צורה, בטיחות לא מופרת) עם seed קבוע, ולא ערכים שבירים. אזהרות הן שגיאות. הבדיקות של `learning/` הן חריגה מכוונת: הן קושרות את המסמכים לקוד, ולכן שינוי שם של סמל מתועד או של שורה מצוטטת יכשיל אותן עד שהמסמך יתעדכן (CLAUDE.md §7).

@@ -26,7 +26,7 @@ python -m http.server 8000
 
 ### בדיקות
 ```bash
-node docs/tests/logic.test.mjs        # 63 בדיקות לאפליקציה, כולל השוואה מלאה מול ה-Python
+node docs/tests/logic.test.mjs        # 76 בדיקות לאפליקציה, כולל השוואה מלאה מול ה-Python
 python -m pytest                      # בדיקות ה-backend
 ```
 
@@ -127,6 +127,7 @@ docs/
 │   ├── demo.js           ← מצב הדגמה (מטופל מדומה)
 │   ├── metrics.js        ← זמן עיבוד ושיעור זיהוי (מדדי הצלחה)
 │   ├── export.js         ← קבצי CSV
+│   ├── session.js        ← לוגיקת הסשן בלי DOM: סגירת סט, End, טיימר מנוחה, טעינה/שמירה בטוחה של הסוכן
 │   ├── data.js, settle.js, firebase-config.js ← Firebase ושמירה
 │   ├── voice.js, wakelock.js, draw.js, progress.js
 │   └── model/            ← נוצר מה-Python: model_a.js, dyna_q_prior.json (לא עורכים ביד)

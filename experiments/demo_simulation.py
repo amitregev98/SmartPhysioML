@@ -25,6 +25,7 @@ from backend.safety.constraints import LevelRangeConstraint, SafetyContext
 from backend.safety.gate import SafetyGate
 from backend.simulation.patient import SetResult, SyntheticPatient
 from backend.simulation.profiles import PROFILE_NAMES, all_profiles, get_profile
+from experiments.console import use_utf8_output
 
 SETS_PER_SESSION = 3  # [SIM] sets per session used in the demo
 SESSIONS_SHOWN = 8  # [SIM] sessions of the capacity trace in section [5]
@@ -271,6 +272,7 @@ def _positive_int(text: str) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the demonstration and return the exit code (0 on success)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="Simulation foundation demo (SIMULATION-ONLY).")
     parser.add_argument("--seed", type=int, default=2026, help="seed of all random generators")
     parser.add_argument("--sets", type=_positive_int, default=200, help="samples per cell in section [6]")

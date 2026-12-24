@@ -43,7 +43,7 @@ def test_profile_table_values() -> None:
 
 def test_profiles_are_immutable() -> None:
     with pytest.raises(AttributeError):
-        get_profile("limited").reach_capacity_deg = 1.0  # type: ignore[misc]
+        get_profile("limited").reach_capacity_deg = 1.0  # pyright: ignore[reportAttributeAccessIssue]  # invalid-input: assigning to a frozen dataclass field must raise
 
 
 # ---------------------------------------------------------------- validation

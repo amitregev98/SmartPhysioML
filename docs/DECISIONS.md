@@ -62,6 +62,14 @@ Status values:
 | D-043 | Code placement: evaluation and baselines in `backend/training/` (`evaluation.py`, `baselines.py`), `profile_at_session` in `backend/simulation/profiles.py`, analysis, CLI and standard-library SVG in `experiments/`; no backend module imports `experiments` (tested) | Proposed | DEV-008 |
 | D-044 | The pre-registered experiment uses the safety gate with level bounds only (no extra constraint); the SIM level-range gate stays a non-default sensitivity option (`--safety level-range`) | Proposed | DEV-008 |
 | D-045 | QA-001 static analysis: pyright 1.1.414 as a development-only tool (`pyrightconfig.json`, basic mode; not pinned in `requirements.txt`), plus the QA-001 typing choices (generic `_as_tuple`, `ParameterSet`, `TypeError` on unreachable `None` paths, pre-existing ignores deferred) | **Approved** for the tool installation only (project owner, 2026-12-05); **Preliminary** for the typing choices (Orchestrator gate, owner review pending) | QA-001 |
+| D-062 | QA-002 historical type suppressions: no blanket `type: ignore` anywhere; production code is typed without any suppression (`TypeGuard[int]`, `_require_int`, `_as_int`/`_as_float`, `TypeError` on unreachable `None` paths); the 77 suppressions that remain are narrow `pyright: ignore[rule]` comments in tests with a mandatory tag (`invalid-input`, `test-double`, `numpy-stub`, `analyzer-limit`) and reason, enforced by `tests/test_type_suppression_policy.py`; full inventory in `docs/QA_002_SUPPRESSION_INVENTORY.md` | **Preliminary** (Orchestrator gate, owner review pending) | QA-002 |
+| D-063 | Reward research findings (the default reward ranks the easiest cell first on the simulator; F-a to F-e) and experimental candidate rewards C1 to C4 for DEV-009 (D-063a to D-063f); all coefficients [SIM], TBD - requires validation; the default reward of D-034 stays the unchanged baseline; analysis in `docs/REWARD_RESEARCH.md` | **Proposed** | RES-003 |
+| D-064 | Experimental reward strategies C1-C4 behind `RewardStrategy` (`backend/reward/strategies.py`), `backend/training/reward_dispatch.py`, `difficulty_index` moved to `backend.core`, the C2 reference held by the runner, strategies not in `REWARD_NAMES`; design items E-1..E-9 of `workflow/tasks/DEV-009/PLAN.md` §6; code recovered in INT-001, not yet reviewed | **Proposed** | DEV-009 (recovered in INT-001) |
+
+> INT-001 note: IDs D-062..D-064 were D-046/D-047/D-048 in the local milestone-3 records (QA-002,
+> RES-003, DEV-009) before INT-001. The web-app decisions D-046..D-061 (rationale sections below) are
+> different decisions and keep their numbers. The plans of DEV-010/DEV-011/DEV-012 reserved D-049/D-050/D-051;
+> their reservations move to D-065/D-066/D-067.
 
 > RES-002 notes (text only, statuses unchanged). **D-006:** the specification is
 > ambiguous about the decision step (per attempt, set or session); see
@@ -811,3 +819,452 @@ decision-log IDs.
 - **Interpretations (TBD):** metric I counts a participant × lighting scenario as tracked at a mean
   detection rate of at least 90 %; metric III uses the per-frame processing time, a lower bound of the
   movement-to-feedback delay.
+
+## Rationale for the decision made in QA-002 (Preliminary)
+
+Recovered in INT-001; this decision was numbered D-046 in the local QA-002 records.
+
+QA-002 is a maintenance task: it changed no formula, algorithm, seed or experimental result. Experiment
+outputs were compared with the baseline (SHA-256 after normalising line endings and wall-clock lines;
+`timing.csv` excluded by design). Plan-local labels (Q1 to Q4, T1 to T7, O-1 to O-5) are from
+`workflow/tasks/QA-002/PLAN.md`.
+
+### D-062: Typing instead of blanket suppression, tagged narrow suppressions in tests
+- **Context:** the QA-001 audit showed that 108 `# type: ignore[...]` comments hid 117 diagnostics on 89 lines
+  (and 19 comments hid nothing). Pyright treats every such comment as a blanket ignore, whatever the bracket
+  code says, so any future error on those lines would be hidden silently.
+- **Decision (Preliminary):**
+  - Production (26 diagnostics): fix the declaration or add the narrowing the code already guarantees.
+    `_is_plain_int` returns `TypeGuard[int]`; `episode._require_int` keeps the same `TypeError` message and
+    check order; `baselines._check_order` checks `None` and raises `TypeError` on an unreachable path;
+    `run_experiments` reads untyped row cells through `_as_int` / `_as_float` (accept int, float, bool and
+    NumPy numeric values; raise `TypeError` otherwise). No `Any`, no `cast`, no production suppression.
+  - Tests: 16 diagnostics fixed by typing (narrowing asserts, explicit signatures of test doubles, an
+    annotated helper parameter). 75 diagnostics are deliberate (invalid input, frozen or read-only mutation,
+    deliberate protocol violation, one analyzer limit) and keep their statement byte for byte under
+    `# pyright: ignore[<rule>]  # <tag>: <reason>`. Two older untagged ignores received a tag. 19 stale
+    comments were deleted. Total remaining: 77 on 64 lines, all in `tests/`.
+  - Policy test (O-1, accepted by the Orchestrator): `tests/test_type_suppression_policy.py` tokenizes the
+    comments of every Python file and rejects `type: ignore`, any Pyright ignore in production, a bare or
+    untagged Pyright ignore, and file-level Pyright directives.
+- **Alternatives rejected:** keeping the blanket comments (hide future defects); `Any` or `cast`
+  (hide the type); TypedDict or dataclass rows for the experiment tables (changes the CSV writing contract);
+  a file-level `# pyright: basic` or a per-file `reportArgumentType` off switch in tests (also hides valid
+  errors); committing the scratch audit helper (deferred to Phase 10, O-5).
+- **Consequences:** a type regression on a line that used to carry a blanket comment now fails
+  `python -m pyright`. The strip-all audit (inventory section 1) remains the only check that a remaining
+  suppression still hides a real diagnostic. Unreachable `None` paths now raise `TypeError` (like D-045 D-2).
+  Reversible: the typing changes are annotation-level or unreachable-path checks.
+- **INT-001 addendum:** main's web-app work added seven `# type: ignore` comments after QA-002. INT-001 removed
+  them without weakening the policy: three production lines are now typed (`model_b_runner.GreedyAgent`,
+  `evaluate_web_agent.RecordingPatient.perform_set`, `pretrain_web_agent._evaluation_results`), and the test
+  lines carry tagged narrow ignores or typed doubles. Details: `docs/QA_002_SUPPRESSION_INVENTORY.md`,
+  section "INT-001 addendum".
+
+## Rationale for the decision made in RES-003 (Proposed)
+
+Recovered in INT-001; this decision was numbered D-047 (sub-items D-047a to D-047f) in the local RES-003
+records.
+
+RES-003 is a research and documentation task: it changed no backend code and no result.
+
+### D-063: Reward research findings and experimental candidate rewards (RES-003)
+- **Status:** Proposed (nothing approved; the default reward of D-034 stays the unchanged baseline).
+- **Context:** the default reward ranks the easiest cell first on the simulator (RESEARCH_NOTES §8.4,
+  EXPERIMENTS §8.2). RES-003 analysed why and proposed alternatives. Full analysis:
+  `docs/REWARD_RESEARCH.md`. Evidence: `experiments/reward_term_analysis.py --seed 2026 --samples 200`.
+- **Findings [SIM]:**
+  - F-a: every positive term of the default reward is a performance score; no term rewards difficulty.
+    Under the simulator's monotonicity (P-1..P-3) the one-step optimum is the easiest cell. Over all 60
+    cells the easiest cell has the highest mean first-set reward for all six profiles
+    (Spearman rho(D, total) -0.70 to -0.87). The multi-step extension is a hypothesis.
+  - F-b: the completion term is constant 1 on every CONTINUE step; the reward does not depend on dose
+    (repetitions); accuracy depends on the zone setting.
+  - F-c: the specification's sign rule ("too easy gives r near 0") is not met: about +3.9 to +4.0 at the
+    easiest cell.
+  - F-d: with the challenge term ON the first-set optimum always keeps the smallest angle (level 0) and
+    10 repetitions (level 3); the zone depends on the profile: largest (level 2) for limited and
+    gradually_improving, middle (level 1) for intermediate, fatigue_sensitive and variable, smallest
+    (level 0) only for advanced. The band is met through repetitions and, for stronger profiles, a
+    smaller zone, never through the angle. (Text corrected in Cycle 2, review R-1.)
+  - F-e: the simulator has no link from chosen difficulty to future capacity, so a long-term benefit of
+    harder exercise cannot emerge from it (circularity).
+- **Proposed sub-items (experimental, non-default strategies for DEV-009, all coefficients [SIM],
+  TBD - requires validation):**
+  - D-063a: C1 difficulty-weighted success, r = (1 + kappa D(s')) r_perf + b 1[completed] - P 1[quit],
+    kappa = 1.0; kappa = 0 must reproduce the default exactly.
+  - D-063b: C2 gated improvement, r = r_base + lambda_I clip(S(o') - S_ref, -c, c) 1[D(s') >= D(s)],
+    lambda_I 1.0, c 0.5, beta 0.5, reference {previous, EWMA}; non-Markov under Model A, results
+    descriptive only (gate HD-2); no state augmentation.
+  - D-063c: C3 safe progression, r = r_base + lambda_up max(0, dD) 1[acceptable]
+    - lambda_fail max(0, dD) 1[not acceptable], lambda_up 1.0, lambda_fail 2.0, theta_A 0.6 (a [SIM]
+    placeholder; a clinical threshold, open).
+  - D-063d: C4 potential-based shaping as a control, Phi = lambda_Phi D(s), lambda_Phi 1.0, gamma = the
+    learner's gamma, Phi(terminal) = 0; expected not to change the optimal policy.
+  - D-063e: candidates read only agent-visible data (s, executed action, s', observation(s)) through a
+    reward context passed by the runner; never hidden simulator state.
+  - D-063f: evaluation of candidates uses the reward-independent measures of D-042 as primary evidence,
+    with the pre-registered predictions of REWARD_RESEARCH §10.
+- **Alternatives:** keep only the default (no way to study the bias); change the default (not authorised);
+  state augmentation for C2 (architecture change, D-033); learned or multi-objective rewards (Deferred).
+- **Open:** HD-3 (theta_A, D weights, target band) and HD-4 (difficulty-aware reward in principle) are
+  owner or clinical questions, RQ-1..RQ-12 in REWARD_RESEARCH §11.
+
+## Rationale for the proposal made in DEV-009 (Proposed, recovered in INT-001)
+
+### D-064: Experimental reward strategies C1-C4 behind one interface (DEV-009)
+- **Status:** Proposed. DEV-009 is still IN PROGRESS: its code was recovered in INT-001 and made
+  consistent with main, but the task has not had its own plan-review cycle. Reserved as D-048 in the local
+  DEV-009 plan before INT-001.
+- **Context:** D-063 proposed four candidate rewards for simulation experiments. DEV-009
+  (`workflow/tasks/DEV-009/PLAN.md` §4) implements them next to the unchanged default reward.
+- **Decision (proposal):** `backend/reward/strategies.py` defines the `RewardStrategy` protocol, the input
+  contract `RewardContext` (observation, outcome, D(s), D(s') of the EXECUTED action, an optional history
+  reference, and since INT-001 `difficulty_changed`), `StrategyBreakdown` (named components whose exact
+  `math.fsum` is the total) and the strategies `difficulty_weighted` (C1), `gated_improvement` (C2,
+  history-dependent, descriptive only), `safe_progression` (C3) and `potential_shaping` (C4, a control,
+  discount = the learner's gamma, no default), with a registry `make_strategy` / `STRATEGY_NAMES`.
+  `backend/training/reward_dispatch.py` is the only place where `backend.core` difficulty types meet the
+  strategies; `TrainingConfig.reward_strategy` (default None) selects one; the C2 reference is held by the
+  runner, not by the strategy. `difficulty_index` moved unchanged from `experiments.analysis` to
+  `backend.core.difficulty` (re-exported, same object). Strategies are not members of `REWARD_NAMES`; the
+  CLIs (`train_agent`, `run_experiments`) take `--reward-strategy` and print a label only for a non-default
+  strategy. Design items E-1..E-9: DEV-009 PLAN §6.
+- **INT-001 compatibility with main (engineering item E-1 of INT-001, Orchestrator):** (1) the strategy
+  components include the D-050 change cost as an eighth default term `("change_cost", -C)`; with C = 0 the
+  identity strategies stay bit-identical to the default; (2) the overflow bound of a strategy uses
+  `max_total - min_total` of the base reward, which includes the change cost and a negative challenge
+  floor; (3) the Model B runner rejects a `TrainingConfig` with a strategy (`ValueError`), because it
+  computes the reward directly.
+- **Alternatives considered:** DEV-009 PLAN §6 (E-2 duplicate D in backend, E-3 state augmentation for C2,
+  E-4 a strategy inside `RewardConfig`, E-5 strategies in `REWARD_NAMES`, E-6 a breakdown field in
+  `StepRecord`).
+- **Consequences:** with `reward_strategy=None` every default-path output is unchanged (byte comparison
+  in INT-001). All strategy coefficients are [SIM], TBD - requires validation; no clinical claim and no
+  policy-invariance claim for Model A. Remaining DEV-009 acceptance criteria (worked examples, boundaries,
+  missing data, numeric stability, documentation) stay open for the DEV-009 task.
+
+## INT-001 notes on the implementation of D-048, D-050 and D-055 (code fixes; statuses unchanged)
+
+AUD-002 (`workflow/tasks/AUD-002/REVIEW.md`) found two defects against these decisions' own definitions.
+INT-001 fixed the code; no decision text above and no status was changed.
+- **B-01 (D-050 change cost):** the Model A runner (`run_episode`) and the frozen evaluation
+  (`run_policy_episode`) called the reward without `difficulty_changed`, so a configured
+  `RewardConfig.change_cost` was silently not charged there (only the Model B runner charged it). They now
+  pass `difficulty_changed = (executed action is not KEEP)`. Default configurations have change cost 0, so
+  all default results are unchanged. The recorded Model A comparison numbers (`dyna_q_model_a` in
+  `docs/js/model/dyna_q_prior.json` and `docs/WEB_AGENT_EVALUATION.md`) were produced before this fix,
+  i.e. with the change cost NOT applied to Model A training; they were not regenerated (Orchestrator
+  decision, 2026-12-20) and are annotated in `docs/WEB_AGENT_EVALUATION.md`.
+- **B-02 (D-048 / D-055 guards):** the Model A runner, the frozen evaluation and `greedy_path` built the
+  safety context without `last_target_accuracy`, so a gate with these guards was silently inert there. The
+  runners now pass the accuracy of the set just played; `greedy_path` takes optional
+  `last_target_accuracies` (no patient is played there). To keep the recorded behaviour, the web-agent
+  scripts train the Model A comparison agent with `guard=False` explicitly. Under Model A with the guards
+  the selection mask is no longer a function of the Model A state alone; the gate has the final say and the
+  executed action is learned (D-037).
+
+## INT-001 note on D-047 item 4: early End after a full set (Proposed; documents existing behaviour)
+
+Status: **Proposed**. It records behaviour the web app already has (INT-001W review R-3). It adds no new
+value and changes no code. When the patient ends a session early (End, then End session) and the current set already has
+all its repetitions but has not been closed yet, `endSessionEarly` in `docs/js/session.js` first closes that
+set exactly like a normal end of set (AUD-001 F-01). The decision made when that set closes is saved with the
+session and sets the next session's starting level. Finish on the rest screen behaves the same way, because
+there the set was already closed and its decision made. If sets remain after that, the agent then learns
+PATIENT_QUIT as item 4 says. D-047 item 4 did not state this order; tests in `docs/tests/logic.test.mjs`
+(INT-001W) cover it.
+
+## ALG-001 note on D-047 item 2 (text annotation; status unchanged)
+
+ALG-001 F-24: D-047 item 2 says the web agent uses the reward "with the challenge term (D-034 weights)".
+That reward was later superseded by D-050 (the "spec" reward: optimal challenge plus change cost), which is
+the reward the shipped prior and the app use. Item 2 is kept as the historical record; read it together
+with D-050. No status was changed.
+
+## ALG-001 decisions (Phase 1, MDP validation)
+
+All entries below were added by the Developer in ALG-001 Cycle 1 with status **Proposed**. Status changes
+belong to the Orchestrator after human approval. The Phase 1 handling of each entry is recorded in the
+approvals log of `workflow/tasks/ALG-001/TASK.md`.
+Evidence: `workflow/tasks/ALG-001/IMPLEMENTATION.md` (Cycle 1) and `workflow/tasks/ALG-001A/REVIEW.md`.
+No entry introduces a clinical threshold; every number is [SIM].
+
+### D-068: Classify the MDP as an approximation of a POMDP (time-dependent, non-stationary)
+
+- **Status:** Proposed (framing only; the model is unchanged).
+- **Context:** the spec defines T = P(s' | s, a) on difficulty states (EQ8, EQ10). ALG-001 computed the
+  simulator's exact set-outcome kernel and found that the outcome of the same (d, a) depends on the set
+  index, the difficulty history, the session (capacity, improvement) and the D-052 session boundary
+  (`tests/test_mdp_markov_property.py`).
+- **Decision (proposal):** describe Model A and Model B as approximations of a POMDP with a
+  time-dependent termination and reward and non-stationary sessions. The difficulty transition is
+  deterministic. On aliased states, tabular TD learning can at best reach a fixed point that depends on
+  the visitation distribution (for a fixed behaviour policy); convergence under the changing
+  epsilon-greedy behaviour (and with online Dyna-Q planning) was not studied in Phase 1 (Phase 2).
+- **Alternatives:** call the process an MDP (contradicted by the exact measurements); adopt a POMDP
+  method (out of scope, later phases).
+
+### D-069: Do not run the E-2 set-index learning experiment in Phase 1
+
+- **Status:** Superseded (Orchestrator, 2026-12-20): the owner's resume brief of 2026-12-20 asks for the state-representation experiments; they run as ALG-001 Cycle 2 (D-075). Original Phase 1 gate: not run.
+- **Rationale:** reference MDP R3 (`tests/test_reference_mdp_learning.py`) proves that a stationary policy
+  on a time-aliased state can be strictly suboptimal and that adding t restores the optimum; ALG-001A
+  measured the effect on the simulator. A runner variant with t in the state would be a Phase 2+ study.
+
+### D-070: Fatigue and history proxies are research proposals only
+
+- **Status:** Proposed.
+- **Content:** candidate state additions, none implemented: the set index t; a binary "last decision"
+  flag; the previous performance level (two-set history, 540 states); a running accuracy bin; a fatigue
+  proxy from the trend of time per repetition (measured Pearson r between latent fatigue and time per
+  repetition, `experiments/mdp_validation.py`, from 0.087 to 0.902 depending on the profile). Any fatigue
+  or pain signal used for decisions needs clinical approval and stays TBD, requires validation.
+
+### D-071: The Python Model B runner rejects a completed set without a target accuracy
+
+- **Status:** Proposed. Phase 1 handling recorded in the TASK.md approvals log: implemented as input
+  validation because no default output changes.
+- **Context (F-6):** `performance_level(None)` is LOW while the accuracy guards permit everything when the
+  accuracy is None, so the mask was not a function of (d, p) for such a set. `reward_for_step` accepted a
+  completed set without an accuracy. Neither `SyntheticPatient` nor the app produces this case.
+- **Decision (proposal):** `run_episode_model_b` raises `ValueError` when a completed (not early-terminated)
+  set reports `target_accuracy=None` (`backend/training/model_b_runner.py`,
+  `_require_accuracy_of_completed_set`). A quit set may still have no accuracy. Regression test:
+  `tests/test_mdp_model_b.py` (fails on the old code). Default outputs were compared byte for byte before
+  and after. The JS behaviour is unchanged and left for a separate decision.
+
+### D-072: Test-only invariant: guard thresholds equal the Model B thresholds
+
+- **Status:** Proposed. Phase 1 handling recorded in the TASK.md approvals log: implemented as a
+  test-only check; a runtime assertion remains a proposal.
+- **Content:** `tests/test_mdp_python_js_consistency.py` checks that the low/high accuracy thresholds of
+  the pre-training guards, of the Model B performance levels and of the exported `model_a.js` are equal.
+  Equality is what makes the Model B mask a function of (d, p). No behaviour change.
+
+### D-073: Pre-training course boundary (F-9): deferred fix
+
+- **Status:** Proposed (deferred; needs a human decision because the prior must be regenerated).
+- **Context:** with `continue_across_sessions=True`, `scripts/pretrain_web_agent.py` lets the last completed
+  session of every course bootstrap from the state after its last set, although that patient never plays
+  another session (the next course starts a new patient at the start level). This contradicts the premise
+  of D-052 for 1 completed session in each course. Characterised by
+  `tests/test_mdp_episode_semantics.py`.
+- **Options:** make the last session of a course terminal, or bootstrap from the fresh start state; both
+  change the training data of `docs/js/model/dyna_q_prior.json`, which must then be regenerated and
+  re-evaluated (later task). Until then: keep and document.
+
+### D-074: A committed runner-level Python/JS golden session trace
+
+- **Status:** Proposed (Phase 1 gate: no new golden file).
+- **Context (F-12):** only the agent-level Dyna-Q trace is golden. For Phase 1 the session cross-check of
+  ALG-001A (`tests/review/alg001a_session_crosscheck.mjs`) covers the comparison. A committed golden trace
+  under `docs/tests/golden/` with a node test would make it permanent; it needs Orchestrator approval.
+
+### D-075: Isolated state-representation experiment (ALG-001 Cycle 2)
+
+- **Status:** Proposed.
+- **Context:** the owner's resume brief of 2026-12-20 (TASK.md approvals log) asks for isolated experiments
+  that compare the Model B state with alternatives and measure policy quality. Design: PLAN.md Revision 2
+  (R2.3-R2.8), pre-registered before any run.
+- **Content:** opt-in module `experiments/state_representation.py` (no backend change; nothing in `backend`
+  imports it). Seven arms with the same learner, reward, training budget, patients and seeds: B0 (Model B,
+  control), Bt (+ decision index), BF (+ fatigue-proxy bin from time per repetition), BH (+ previous
+  performance level), BO (+ simulator profile: oracle, NOT deployable, upper bound only), B0-term (completed
+  session terminal) and B0-true (bootstrap from the true next-session first state). Frozen evaluation
+  without guards (primary) and with guards (secondary); metrics as in `scripts/evaluate_web_agent.py`;
+  bootstrap CIs over replicates; verdicts by the pre-registered rule. A mirrored runner is used; its
+  equivalence with `run_episode_model_b` is a committed bit-for-bit test, so D-076 (a hook in the
+  production runner) was not needed.
+- **Consequences:** results are descriptive [SIM] and adopt nothing; any change of the deployed state or
+  boundary rule is the academic decision DR-8. The fatigue-proxy cut points are [SIM] analysis parameters
+  from a calibration run, not clinical fatigue thresholds.
+
+## ALG-002 decisions (Phase 2, Q-Learning correctness and validation)
+
+IDs D-077..D-081 are the ALG-002 allocation recorded in `workflow/tasks/ALG-002/TASK.md` (PLAN.md calls them
+D-075..D-079). All five are **Proposed**. Evidence: `workflow/tasks/ALG-002/IMPLEMENTATION.md` (Cycle 1).
+
+### D-077: Pre-registration of the Phase 2 experiments
+
+- **Status:** Proposed.
+- **Context:** PLAN §6-§8 fixes the reference environments E1-E3, the budgets, the conditions, the
+  acceptance rules RA-1..RA-5, the usefulness criteria U1..U5, the R-12 classification rule (PLAN §4.1) and
+  the sweep reading rule before any learning run.
+- **Content:** opt-in modules `experiments/q_learning_validation.py` and `experiments/q_learning_usefulness.py`
+  write their `config.json` before training. E3 was redesigned once, before any learning run, by the PLAN's
+  own rule (g ≥ 2B; the original E3 had g = 0.232 and B = 19.69). Metric IV keeps the existing operational
+  definition of `scripts/evaluate_web_agent.py` as primary (`appropriate_all`); `appropriate_feasible` is a
+  labelled sensitivity analysis only. Neither is the approved definition of spec §4.9 IV.
+- **Consequences:** results are descriptive [SIM]; no default, reward, prior or threshold changes.
+  The reference run took 16 849.5 s of wall time, against a pilot projection of 4.1 min. The cause is four
+  stalled runs, probably a host suspension (an inference, not proven). The reduction rule is applied only
+  before the run, so it could not catch a stall. Proposal: future long experiments log each run's wall
+  time against a ceiling (for example 10× the pilot maximum) and flag or abort when it is exceeded.
+
+### D-078: Frozen evaluations report the tied/untrained decision share
+
+- **Status:** Proposed.
+- **Context:** C-3/C-4 (ALG-001A R-7). Frozen evaluation breaks exact ties by the lowest index (KEEP first);
+  the app breaks them at random. In the committed prior, state 27 ((0,2,1), LOW) is the only guarded exact
+  tie (both permitted actions untrained, Q = 0).
+- **Content:** every frozen Q-Learning evaluation reports `tie_share`, `untrained_share` and
+  `tied_untrained`. The lowest-index rule stays unchanged; the difference from the app is documented.
+
+### D-079: Convergence-claim policy
+
+- **Status:** Proposed.
+- **Content:** no theoretical convergence claim is made for the simulator or the app (they are not a
+  stationary finite MDP in the state the agent sees; D-068). Constant α = 0.1 is not a Robbins–Monro step
+  size: on stochastic MDPs only convergence to a neighbourhood is expected. The schedule ε_k = 0.9·0.9999^k
+  has finite sum 9000, so it is not GLIE. The tabular convergence theorem is not cited as verified;
+  Kaelbling, Littman & Moore (1996), listed in the specification's references, is only the candidate
+  source, citation to be verified by the owner.
+
+### D-080: Persistence robustness proposals (not implemented)
+
+- **Status:** Proposed [APPROVAL needed before any change].
+- **Content:** (a) Python: a resumable agent state (decay count, counters, generator state), only if
+  resuming training is ever needed (C-8); (b) JS: validate saved agents and stop the silent fallback of
+  `makeAgent` to the prior when the saved Q length is wrong, and reject null/NaN in `fromJSON` (C-10);
+  (c) JS: keep or drop the 1e-6 rounding of saved Q (C-9: no greedy flip and no near-tie found).
+  Current behaviour is pinned by `tests/test_alg002_js_q_learning.py` and
+  `tests/test_alg002_persistence_resets.py`. Any change touches persisted patient data.
+
+### D-081: Explicit seed parameters in `scripts/pretrain_web_agent.py`
+
+- **Status:** Proposed (deferred).
+- **Context (C-11):** `_train_b_with_seed` and `build_prior` reassign the module global `SEED`, so a later
+  `pretrain("A")` in the same process silently uses the last seed (CLAUDE.md §5: no global mutable state).
+  The shipped run is correct because `build_prior` resets `SEED` before `pretrain("A")`.
+- **Content:** pass the seed as a parameter. Deferred because it touches the script that generates the
+  prior, and byte identity of the prior cannot be checked without regenerating it.
+
+### D-082: ALG-003 Dyna-Q validation protocol
+
+- **Status:** Proposed.
+- **Context:** ALG-003 (`workflow/tasks/ALG-003/`) checks whether the Dyna-Q implementation is correct, whether planning
+  helps, which planning budget works best, whether model bias harms the policy and whether Dyna-Q beats Q-Learning
+  fairly (spec §4.5, §4.10).
+- **Content:** opt-in CLI `experiments/dyna_validation.py` (never run by pytest except `--smoke` in a temporary
+  directory), output in `results/alg003/`. Budgets n ∈ {0, 1, 5, 10, 20, 50, 100}; learners Q-Learning,
+  last-observation Dyna-Q and the empirical model (D-083); environments: reference MDPs R1/R2 and a changing R2 (E1),
+  pre-training on the six simulated profiles (E2), patients that change (E3), online learning from the read-only prior
+  (E4), one outlier (E5), model prediction error against the exact one-step kernel (E6), cost (E7) and safety (E8).
+  Hypotheses H0 ("n = 100 is justified") and H1..H8 with decision rules, seeds, the 30-minute cap and the ordered
+  reduction rule are written to `config.json` before any training; a timing pilot decides the cuts, and a per-run
+  watchdog flags runs above 10× the pilot projection (as D-077). Statistics: percentile bootstrap, 2000 resamples,
+  paired verdicts per profile and `overall_verdict` across profiles. All results are descriptive `[SIM]`.
+- **Alternatives:** extend `scripts/evaluate_web_agent.py` (rejected: it would change published numbers); test the
+  deployed app only (rejected: no ground truth there).
+
+### D-083: Empirical-distribution Dyna-Q model as an isolated experimental alternative
+
+- **Status:** Proposed (experimental only, not deployed).
+- **Content:** `experiments/empirical_dyna.EmpiricalDynaQAgent` stores counts per distinct outcome of a pair and plans
+  with P(outcome) = N(outcome) / N(s, a). The outcome key is `(r, s', terminal, truncated, mask)`; a variant
+  `mean_reward=True` keys on `(s', terminal, truncated, mask)` and replays the mean reward. The planning draw is
+  uniform over observed pairs, then over the stored observations of the pair. It is bit-identical to ALL_OUTCOMES when
+  every outcome is distinct (test). Nothing in `backend/` imports it (test).
+- **Deviation from the plan:** PLAN §4.3.1 keyed the outcome without the mask and expected one mask per key. The first
+  full run showed that the same `(r, s', flags)` can carry two masks when an agent pre-trained with the unguarded gate
+  continues under the guarded gate (F-8). The mask is therefore part of the key, with a regression test.
+
+### D-084: Online overwrite of the prior (R-6): findings and options
+
+- **Status:** Proposed (decision deferred to the owner).
+- **Findings:** the prior is exported without a model (C-13), so every online session starts with an empty model.
+  After one real step with n = 100 the old Q of that pair keeps the weight 0.9^101 (about 2.4e-5); with m observed
+  pairs and a fixed target the kept weight is (1 − α)^(1 + K), K ~ Bin(n, 1/m), mean (1 − α)(1 − α/m)^n (tests in
+  Python and JS). Unobserved pairs keep the prior exactly (C-14). Measured effect: ALG-003 Part 3, E4.
+- **Options (not implemented):** fewer planning steps online; plan only on pairs with at least k observations; the
+  empirical model (D-083); export a model or counts together with the prior. No default, prior or model type is
+  changed by ALG-003.
+
+### D-085: In-memory Firebase fake for persistence tests
+
+- **Status:** Proposed (test-only).
+- **Context:** the Firebase Emulator is not available on the development machine, and tests must never reach live
+  Firebase.
+- **Content:** `docs/tests/fakes/` provides in-memory replacements of the three Firebase modules used by `docs/js`
+  (app, auth, Firestore: deep clones, rejection of nested arrays and `undefined`, a call log). `register.mjs` maps the
+  three pinned gstatic URLs to the fakes with `module.registerHooks` and throws for any other http(s) URL, so a missing
+  mapping fails instead of reaching the network. The real `docs/js/data.js` runs unchanged on top of the fake.
+- **Limitation:** the fake does not reproduce Firestore security rules, latency, offline caching or quotas;
+  `firestore.rules` is checked only as text (P-13). An emulator test is still needed before any claim about the rules.
+
+### D-086: Recorded verdict on n = 100 (H0) and the best-budget table
+
+- **Status:** Proposed (records a [SIM] result; no default is changed).
+- **Content:** under the pre-registered rule (ALG-003 PLAN §4.3.5) **H0 "n = 100 is justified" is rejected**. The rejection
+  comes from condition (c): online planning erodes the prior (H6 confirmed), and the improvement of last_n100 over the
+  prior after 20 online sessions is favourable on no primary (completion −0.006 [−0.010, −0.003], appropriate
+  −0.366 [−0.423, −0.313]). Conditions (a) and (b) do not hold. No planning budget is the single best across
+  conditions. Large n is best on the deterministic reference MDP, small to medium n in simulated pre-training, and n = 0
+  online. The table and all CIs are in ALGORITHM_AUDIT.md Part 3 §3.8 (draft in
+  `workflow/tasks/ALG-003/IMPLEMENTATION.md`).
+- **Consequence:** the deployed n = 100, the model type and the prior are unchanged. Changing any of them is a separate,
+  later default-change decision that needs the owner's approval, and Phase 4 (reward) and Phase 5 (simulator) results
+  should come first, because every number here depends on [SIM] profiles and on the reward.
+
+### D-087: Validate stored agents before a session (C-9)
+
+- **Status:** Proposed (implemented under ALG-003 DR-3; the behaviour still needs the owner's decision).
+- **Context (C-9):** before ALG-003, a stored agent with a non-finite Q value or an invalid model row was accepted by
+  `makeAgent`; the session then threw in `afterSet` or in `learn`, and the corrupt document was overwritten at the end.
+- **Content:** `docs/js/learner.js::storedAgentProblem` rejects non-finite Q values, a model that is not an array, and
+  model rows with out-of-range indices, a non-finite reward, invalid flags or an empty mask on a continuing row.
+  `makeAgent` then throws, `main.js` falls back to the rule baseline, and the stored document is not overwritten. No UI
+  change; the service-worker cache is bumped to `smartphysio-app-v4`. Regression: `docs/tests/persistence.test.mjs`
+  P-8, which failed on the old code. This covers D-080 (b) for invalid values only; the wrong-length case is unchanged
+  (see the note on D-080).
+
+### ALG-003 note on D-080 (status unchanged)
+
+- The wrong-length fallback of `makeAgent` (saved Q of the wrong length → prior) is unchanged. Git history (read only):
+  the length check was added in commit a5df9f3 together with the first stored-agent format, so it is not a migration
+  path from an older format. ALG-003 P-8 adds the session-level consequence (C-10): the document is overwritten at the
+  end of the session with an agent trained from the prior. D-080 item (b) for the wrong length stays Proposed.
+
+### D-090: ALG-003E root-cause design for the web-agent evaluation
+
+- **Status:** Proposed.
+- **Context:** ALG-003E (`workflow/tasks/ALG-003E/`) asks why the deployed Dyna-Q prior scores about 68 %
+  "appropriate" overall, about 1 % on the advanced profile, about 100 % completion, and why the rule scores
+  86 % (`docs/WEB_AGENT_EVALUATION.md`).
+- **Content:** opt-in experiments E0-E8 in `experiments/root_causes.py`. The committed prior
+  `docs/js/model/dyna_q_prior.json` is only read, and its SHA-256 is recorded before and after the run.
+  Retraining happens only inside the experiment, through a replicated pre-training loop that a committed
+  test shows is bitwise equal to `scripts/pretrain_web_agent.pretrain`. An E0 reproduction gate must pass
+  before any other result is reported. Hypotheses, seeds (families 30-33), the compute cap and an ordered
+  stop rule are pre-registered in `preregistration.json`, and a per-run watchdog flags runs longer than
+  10× the pilot projection. The original metric is always reported first. All results are descriptive
+  `[SIM]`.
+- **Alternatives:** change the evaluation script itself (rejected: it would change published numbers);
+  retrain without an equivalence gate (rejected: differences could not be attributed).
+- **Results:** `docs/EVALUATION_ROOT_CAUSES.md`. No default, reward, guard, profile or prior is changed.
+
+### D-091: Metric reporting convention for spec §4.9 IV
+
+- **Status:** Proposed.
+- **Content:** the existing definition (`scripts/evaluate_web_agent.py` l.95-140: "needed" when
+  A < 0.6 or A ≥ 0.9, macro mean over profiles) stays the **primary** reported metric. Reports also
+  disclose that the rule, the guards (D-048, D-055), the Model B level and the metric use the same two
+  thresholds with the same operators, and they report the infeasible share (needed decisions with no valid
+  action in the needed direction). The sensitivity variants S1 (feasible-only), S2 (micro-average) and S3
+  (decisions t = 1..3 vs t = 4) appear only in columns labelled "SENSITIVITY". S4 (decoupled thresholds)
+  is run only with values supplied by a human (DR-3). The operational definition of IV remains an advisor
+  decision (DR-1).
+- **Rationale:** the metric's own structure (Propositions M1, M2, M5 in `docs/EVALUATION_ROOT_CAUSES.md`)
+  makes the rule hit its ceiling by construction and makes wrong = 0 for every guarded policy. A reader
+  needs both facts to interpret the numbers.
+
+### D-092: Simulator profile audit classification
+
+- **Status:** Proposed.
+- **Content:** every profile value in `backend/simulation/profiles.py` (13 parameters × 6 profiles) is
+  classified "assumption, no source" (sources S-A, S-B quoted in `docs/PROFILE_AUDIT.md`). Each named
+  behaviour of a profile is checked with the exact kernel of `experiments/mdp_validation.py`, or with
+  seeded Monte Carlo where the kernel has no closed form. Failed claims (fatigue_sensitive C-fs-2), the
+  range of gradually_improving (165° at session 19) and the parameters never contrasted (ν, λ) are
+  recorded as Phase 5 inputs. **No profile value is changed** (DR-5; RESEARCH_NOTES §6.4 item 4).

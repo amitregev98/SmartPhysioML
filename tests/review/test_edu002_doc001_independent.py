@@ -210,23 +210,90 @@ def test_original_headings_preserved_and_file_not_shorter(name: str) -> None:
     assert len(new.splitlines()) >= len(old.splitlines())
 
 
-def test_no_git_author_names_or_emails_in_public_files() -> None:
-    authors = git("log", "--all", "--format=%an%n%ae")
+# INT-001 R0 (AUD-002 B-07(a), PLAN DR-3). Tool and bot identities (e.g. the AI assistant that
+# authors commits with a no-reply address) are not personal data, and file names such as
+# CLAUDE.md, AMIT.md or `.claude/hooks` are not a person's name in prose. Both are removed before
+# matching; a human author's name or e-mail in prose is still detected (see the self-tests below).
+BOT_EMAIL_DOMAINS = frozenset({"anthropic.com"})
+BOT_NAME_SUFFIXES = ("[bot]",)
+GENERIC_TOKENS = frozenset({"gmail", "outlook", "hotmail", "yahoo", "com", "users", "noreply", "github"})
+FILE_EXTENSIONS = r"md|py|json|txt|toml|js|mjs|html|css|csv|yml|yaml|docx|pdf|ipynb|cfg|ini|lock"
+# A path is any run that contains "/" (`.claude/`, `.claude/hooks/x.py`, workflow/tasks/X) or a
+# bare file name with a known extension (CLAUDE.md, AMIT.md). Plain words in prose are kept.
+FILE_REFERENCE = re.compile(rf"[\w.\-]*/[\w./\-]*|[\w.\-]+\.(?:{FILE_EXTENSIONS})\b", re.IGNORECASE)
+
+
+def author_tokens(log_lines: str) -> set[str]:
+    """Lower-case name/e-mail tokens of human authors from lines formatted as `%an%x09%ae`."""
+    tokens: set[str] = set()
+    for line in log_lines.splitlines():
+        if "\t" not in line:
+            continue
+        name, email = line.split("\t", 1)
+        local, _, domain = email.strip().rpartition("@")
+        if domain.lower() in BOT_EMAIL_DOMAINS or name.strip().lower().endswith(BOT_NAME_SUFFIXES):
+            continue
+        # The e-mail's local part identifies the person; the provider domain does not.
+        for piece in re.split(r"[.\-_+\s]+", f"{name} {local}"):
+            piece = piece.lower()
+            if len(piece) >= 4 and piece.isascii() and piece.isalnum() and any(c.isalpha() for c in piece):
+                tokens.add(piece)
+    return tokens - GENERIC_TOKENS
+
+
+def strip_file_references(text: str) -> str:
+    """Replace file names and paths by a space so `CLAUDE.md` or `AMIT.md` are not read as names."""
+    return FILE_REFERENCE.sub(" ", text)
+
+
+def author_hits(text: str, tokens: set[str]) -> list[str]:
+    """Author tokens that occur as whole words in `text` once file names and paths are removed."""
+    prose = strip_file_references(text).lower()
+    return sorted(token for token in tokens if re.search(rf"\b{re.escape(token)}\b", prose))
+
+
+def test_author_token_helpers_still_catch_a_real_name_in_prose() -> None:
+    """Self-test with a synthetic identity: the DR-3 fix must not hide a person's name or e-mail."""
+    log = "Jordan Example\tjordan.example@mail.test\nTool\tnoreply@anthropic.com\nci[bot]\tci@x.test\n"
+    log += "jexample99\t1234+jexample99@users.noreply.github.com\n"
+    tokens = author_tokens(log)
+    assert tokens == {"jordan", "example", "jexample99"}
+    # A name or e-mail in prose is caught, also next to Hebrew text and punctuation.
+    assert author_hits("The session was run by Jordan.", tokens) == ["jordan"]
+    assert "example" in author_hits("contact: jordan.example@mail.test", tokens)
+    assert author_hits("מפגש עם Jordan Example היום", tokens) == ["example", "jordan"]
+    assert author_hits("GitHub user jexample99 pushed it", tokens) == ["jexample99"]
+    # File names and paths are not names, even when the base name equals an author token.
+    for text in ("See JORDAN.md and `EXAMPLE.md`.", "hooks in `.jordan/` and .jordan/hooks/x.py", "workflow/jordan"):
+        assert author_hits(text, tokens) == [], text
+    # The stripping is local: a name next to a file name is still caught.
+    assert author_hits("Jordan edited JORDAN.md", tokens) == ["jordan"]
+
+
+def test_real_git_author_token_in_prose_is_still_detected() -> None:
+    """Uses the repository's own human authors (read at run time, never stored in this file)."""
+    authors = git("log", "--all", "--format=%an%x09%ae")
     if authors is None:
         pytest.skip("git not available")
-    tokens = set()
-    for entry in authors.split():
-        for piece in re.split(r"[@.\-_]", entry):
-            if len(piece) >= 4 and piece.isascii() and piece.isalpha():
-                tokens.add(piece.lower())
-    tokens -= {"gmail", "outlook", "hotmail", "com"}
+    tokens = author_tokens(authors)
+    if not tokens:
+        pytest.skip("no human author tokens in the history")
+    for token in tokens:
+        assert author_hits(f"Written by {token.capitalize()} after the session.", tokens) == [token]
+        assert author_hits(f"See {token.upper()}.md and `.{token}/`.", tokens) == []
+
+
+def test_no_git_author_names_or_emails_in_public_files() -> None:
+    authors = git("log", "--all", "--format=%an%x09%ae")
+    if authors is None:
+        pytest.skip("git not available")
+    tokens = author_tokens(authors)
     public = [*LEARNING.glob("*.md"), ROOT / "README.md", ROOT / "docs" / "ROADMAP.md"]
     hits = []
     for path in public:
         if path.name == "MORNING_REPORT.md":
             continue
-        lowered = path.read_text(encoding="utf-8").lower()
-        hits.extend(f"{path.name}: {token}" for token in tokens if re.search(rf"\b{re.escape(token)}\b", lowered))
+        hits.extend(f"{path.name}: {token}" for token in author_hits(path.read_text(encoding="utf-8"), tokens))
     assert not hits, hits
 
 

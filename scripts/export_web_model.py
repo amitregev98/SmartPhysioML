@@ -5,16 +5,20 @@ needs into a generated JavaScript module, `docs/js/model/model_a.js`. The app mu
 hard-code Model A values; it imports them from that file. Re-run this script whenever a
 configuration in `backend/` changes:
 
-    python scripts/export_web_model.py
+    python scripts/export_web_model.py            (writes both generated files)
+    python scripts/export_web_model.py --check    (writes nothing; exit 1 if a file is stale)
 
-`tests/test_web_model_export.py` fails if the generated file is out of date.
+`tests/test_web_model_export.py` fails if the generated file is out of date. `--help` only
+prints this text (INT-001, AUD-002 B-05).
 
 Every value exported here is a [SIM] simulation setting, not a clinical value
 (see docs/DECISIONS.md). Nothing in this script changes the backend.
 """
 
+import argparse
 import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +42,7 @@ from backend.rl.dyna_q import DynaQAgent, DynaQConfig, ModelKind  # noqa: E402
 from backend.rl.model_b import ModelBStateSpace  # noqa: E402
 from backend.rl.q_learning import EpsilonSchedule, QLearningConfig, spec_example_config  # noqa: E402
 from backend.training.baselines import RuleBasedPolicy, simulation_example_rule_config  # noqa: E402
+from experiments.console import use_utf8_output  # noqa: E402
 from experiments.train_agent import DEFAULT_SETS_PER_SESSION, INITIAL_LEVELS  # noqa: E402
 
 import numpy as np  # noqa: E402
@@ -319,14 +324,35 @@ def render(model: dict[str, object]) -> str:
     return f"{HEADER}\nexport const MODEL_A = Object.freeze({body});\n"
 
 
-def main() -> None:
-    """Write the generated module."""
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(render(build_model()), encoding="utf-8", newline="\n")
-    GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    GOLDEN.write_text(render_golden(build_golden()), encoding="utf-8", newline="\n")
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Command-line options. `--help` prints the module docstring and exits without side effects."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing; exit 1 if a committed generated file differs from the backend (dry run)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Write the generated module and the golden file (or only compare them with `--check`)."""
+    use_utf8_output()
+    args = parse_args(argv)
+    outputs = ((OUTPUT, render(build_model())), (GOLDEN, render_golden(build_golden())))
+    if args.check:
+        stale = [path for path, text in outputs if not path.is_file() or path.read_text(encoding="utf-8") != text]
+        for path in stale:
+            print(f"stale: {path.relative_to(ROOT)}")
+        if not stale:
+            print(f"up to date: {OUTPUT.relative_to(ROOT)} and {GOLDEN.relative_to(ROOT)}")
+        return 1 if stale else 0
+    for path, text in outputs:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {OUTPUT.relative_to(ROOT)} and {GOLDEN.relative_to(ROOT)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

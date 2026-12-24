@@ -23,8 +23,10 @@ import argparse
 import csv
 from collections import defaultdict
 from dataclasses import dataclass
+import io
 from pathlib import Path
 import statistics
+import sys
 
 DETECTION_TARGET = 0.80  # spec 4.9 (I): share of scenarios
 DETECTION_RATE_FOR_TRACKED = 0.90  # interpretation: a scenario is "tracked" at >= 90 % of frames
@@ -117,7 +119,18 @@ def report(metrics: list[Metric]) -> str:
     return "\n".join(lines)
 
 
+def _utf8_stdout() -> None:
+    """Make stdout UTF-8, so the help text and the report (→, –, °, ×) never fail or turn into
+    '?' when stdout is a pipe or a file with a legacy code page (Windows; INT-001, AUD-002 B-06).
+    stderr too, for argparse errors (INT-001 review R-4). A copy of `experiments.console.use_utf8_output`:
+    this script imports nothing from the repository."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.encoding.lower().replace("-", "") != "utf8":
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> str:
+    _utf8_stdout()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--accuracy", nargs="*", type=Path, default=[], help="accuracy-test CSV files")
     parser.add_argument("--sessions", nargs="*", type=Path, default=[], help="session CSV files")

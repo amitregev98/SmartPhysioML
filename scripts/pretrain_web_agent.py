@@ -10,15 +10,20 @@ frozen greedy policy on NEW simulated patients (other seeds) and records the res
 to Model A trained the same way, the rule baseline and a fixed difficulty. The web app copies
 that table as the starting point of each patient's arm and keeps learning from there.
 
-    python scripts/pretrain_web_agent.py
+    python scripts/pretrain_web_agent.py [--output PATH]
+
+`--output` writes the prior elsewhere (default: the committed file above); `--help` only prints
+this text and writes nothing (INT-001, AUD-002 B-05).
 
 SIMULATION-ONLY. Every setting is a [SIM] value. The prior is not a clinical policy, and
 a policy learned in simulation carries the simulator's limitations (sim-to-real gap,
 docs/EXPERIMENTS.md section 9 and 10). Nothing in `backend/` is changed.
 """
 
+import argparse
 import json
 import sys
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -28,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.core.difficulty import DifficultyState, simulation_example_config  # noqa: E402
+from backend.core.difficulty import DifficultyConfig, DifficultyState, simulation_example_config  # noqa: E402
 from backend.core.performance import simulation_example_performance_config  # noqa: E402
 from backend.reward.set_reward import (  # noqa: E402
     ChallengeShapingConfig,
@@ -52,6 +57,7 @@ from backend.training.evaluation import FixedPolicy, GreedyAgentPolicy, run_poli
 from backend.training.model_b_runner import run_episode_model_b  # noqa: E402
 from backend.training.runner import EpisodeLog, run_episode  # noqa: E402
 from experiments.analysis import difficulty_index  # noqa: E402
+from experiments.console import use_utf8_output  # noqa: E402
 from experiments.train_agent import DEFAULT_SETS_PER_SESSION, INITIAL_LEVELS  # noqa: E402
 
 OUTPUT = ROOT / "docs" / "js" / "model" / "dyna_q_prior.json"
@@ -98,7 +104,7 @@ def final_state(log: EpisodeLog, start: DifficultyState) -> DifficultyState:
 HIGH_ACCURACY_GUARD = simulation_example_performance_config().high_from
 
 
-def make_gate(difficulty, guard: bool) -> SafetyGate:
+def make_gate(difficulty: DifficultyConfig, guard: bool) -> SafetyGate:
     """Level bounds only, plus the run-time direction guards (D-048, D-055) when `guard` is True."""
     constraints = (
         [NoHarderAfterLowAccuracyConstraint(LOW_ACCURACY_GUARD), NoEasierAfterHighAccuracyConstraint(HIGH_ACCURACY_GUARD)]
@@ -143,9 +149,12 @@ def pretrain(
 ) -> tuple[DynaQAgent, dict[str, object]]:
     """Train one Dyna-Q agent (Model "A" or "B") on all profiles in round robin.
 
-    The guard needs the last set's accuracy in the safety context, which only the Model B
-    runner provides; for Model A it has no effect. If `history` is given, 1/0 (session
-    completed or not) is appended for every training session, for learning curves.
+    The guard needs the last set's accuracy in the safety context. Both runners provide it
+    since INT-001 (AUD-002 B-02), so `guard` now takes effect for Model A too; before INT-001
+    it had no effect there. The recorded Model A comparison was produced without the guard, so
+    every caller in this repository passes `guard=False` for Model A explicitly. If `history`
+    is given, 1/0 (session completed or not) is appended for every training session, for
+    learning curves.
     """
     config = training_config()
     n_states = ModelBStateSpace(config.difficulty).size if model == "B" else StateSpace(config.difficulty).size
@@ -275,7 +284,8 @@ def build_prior() -> dict[str, object]:
     agent, stats, counts = train_ensemble()
     global SEED
     SEED = ENSEMBLE_SEEDS[0]
-    agent_a, _ = pretrain("A")  # single seed, for comparison only
+    # Single seed, for comparison only. guard=False pins the recorded behaviour (INT-001, B-02).
+    agent_a, _ = pretrain("A", guard=False)
     q = agent.q_table
     return {
         "generatedBy": "scripts/pretrain_web_agent.py",
@@ -314,13 +324,44 @@ def build_prior() -> dict[str, object]:
     }
 
 
-def main() -> None:
+def _evaluation_results(prior: dict[str, object]) -> dict[str, dict[str, dict[str, float]]]:
+    """The `evaluation.results` table of a prior built by `build_prior`, with its type checked."""
+    evaluation = prior["evaluation"]
+    if not isinstance(evaluation, dict):
+        raise TypeError("prior['evaluation'] must be a dict")
+    results: object = evaluation["results"]
+    if not isinstance(results, dict):
+        raise TypeError("prior['evaluation']['results'] must be a dict")
+    return {str(name): per_profile for name, per_profile in results.items()}
+
+
+def _display_path(path: Path) -> str:
+    """The path relative to the repository root when it lies inside it, else as given."""
+    try:
+        return str(path.resolve().relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Command-line options. `--help` prints the module docstring and exits without side effects."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--output", type=Path, default=OUTPUT, help="where to write the prior JSON (default: the committed app file)"
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
     """Pre-train and write the prior."""
+    use_utf8_output()
+    args = parse_args(argv)
+    output: Path = args.output
     prior = build_prior()
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(prior, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
-    print(f"wrote {OUTPUT.relative_to(ROOT)}: {prior['stats']}")
-    results = prior["evaluation"]["results"]  # type: ignore[index]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(prior, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    print(f"wrote {_display_path(output)}: {prior['stats']}")
+    results = _evaluation_results(prior)
     print(f"{'profile':20s}" + "".join(f"{name:>26s}" for name in results))
     for profile in PROFILE_NAMES:
         cells = "".join(

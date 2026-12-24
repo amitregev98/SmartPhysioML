@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from backend.core.difficulty import DifficultyState, simulation_example_config
-from backend.reward import RewardConfig
+from backend.reward import STRATEGY_NAMES, RewardConfig, make_strategy
 from backend.rl.dyna_q import ModelKind
 from backend.rl.q_learning import QLearningAgent, spec_example_config
 from backend.rl.spaces import NUMBER_OF_ACTIONS, StateSpace
@@ -61,6 +61,7 @@ from backend.training import (
 )
 from backend.training.evaluation import FAMILY_BOOTSTRAP, FAMILY_CHECKPOINT, FAMILY_EVAL, EvaluationPolicy
 from experiments import svg_plot
+from experiments.console import use_utf8_output
 from experiments.analysis import (
     BASELINE_METHODS,
     CHECKPOINT_COLUMNS,
@@ -114,6 +115,17 @@ _CAVEATS_FIXED: tuple[str, ...] = (
 )
 
 
+DEFAULT_REWARD_STRATEGY = "default"
+
+
+def strategy_caveat(name: str) -> str:
+    """Caveat line for a non-default reward strategy (DEV-009): exploratory, not pre-registered."""
+    return (
+        f"Reward strategy {name} is EXPERIMENTAL and non-default: this run is exploratory and NOT the "
+        "pre-registered analysis; its coefficients are simulation placeholders (TBD - requires validation)."
+    )
+
+
 def caveats(replicates: int) -> tuple[str, ...]:
     """The nine mandatory caveats; the last one states the replicate count of this run."""
     return _CAVEATS_FIXED + (
@@ -138,8 +150,12 @@ class ExperimentConfig:
     include_all_model: bool = False
     safety: str = "none"  # "none" (level bounds only) or "level-range" (sensitivity option)
     svg: bool = True
+    # EXPERIMENTAL non-default training reward (DEV-009, D-064); scoring conditions are untouched.
+    reward_strategy: str = "default"
 
     def __post_init__(self) -> None:
+        if self.reward_strategy not in STRATEGY_NAMES:
+            raise ValueError(f"reward_strategy must be one of {STRATEGY_NAMES}, got {self.reward_strategy!r}")
         unknown = [name for name in self.profiles if name not in PROFILE_NAMES]
         if unknown or not self.profiles:
             raise ValueError(f"profiles must be a non-empty subset of {PROFILE_NAMES}, got {self.profiles}")
@@ -252,12 +268,20 @@ class Setup:
 
     def training_config(self, spec: MethodSpec, reward: str) -> TrainingConfig:
         """Runner configuration of one method (its start state) and reward condition."""
+        reward_config = self.rewards[reward]
+        # None for the default reward (the legacy path); gamma of potential shaping = the learner's DISCOUNT.
+        strategy = make_strategy(
+            self.config.reward_strategy,
+            reward_config,
+            discount=DISCOUNT if self.config.reward_strategy == "potential_shaping" else None,
+        )
         return TrainingConfig(
             difficulty=self.space.config,
-            reward=self.rewards[reward],
+            reward=reward_config,
             initial_state=DifficultyState(*spec.initial_levels),
             sets_per_session=SETS_PER_SESSION,
             episodes=self.config.checkpoint_interval,
+            reward_strategy=strategy,
         )
 
 
@@ -552,15 +576,42 @@ def build_block_rows(config: ExperimentConfig, results: dict[RunKey, RunResult],
     return rows
 
 
+_NUMERIC_CELL_TYPES = (int, float, np.integer, np.floating, np.bool_)
+
+
+def _as_float(value: object) -> float:
+    """Result-row cell as a float: exactly `float(value)` for the numeric types a row can hold.
+
+    The rows are `dict[str, object]`. Raises TypeError for anything that is not a number
+    (None, str, tuple, ...), instead of a type-checker suppression at every call site.
+    """
+    if not isinstance(value, _NUMERIC_CELL_TYPES):
+        raise TypeError(f"expected a numeric result cell, got {value!r}")
+    return float(value)
+
+
+def _as_int(value: object) -> int:
+    """Result-row cell as an int: exactly `int(value)` for the numeric types a row can hold."""
+    if not isinstance(value, _NUMERIC_CELL_TYPES):
+        raise TypeError(f"expected a numeric result cell, got {value!r}")
+    return int(value)
+
+
 def replicate_values(rows: Sequence[dict[str, object]]) -> dict[tuple[str, str, str, str], list[float | None]]:
     """Per-replicate values of every summary metric, keyed (method, profile, reward, metric)."""
     values: dict[tuple[str, str, str, str], list[float | None]] = {}
     for row in rows:
         for metric in SUMMARY_METRICS:
             cell = row.get(metric)
-            if isinstance(cell, bool):
-                cell = float(cell)
-            values.setdefault((str(row["method"]), str(row["profile"]), str(row["reward_condition"]), metric), []).append(cell)  # type: ignore[arg-type]
+            if cell is None:
+                value = None
+            elif isinstance(cell, bool):
+                value = float(cell)
+            elif isinstance(cell, (int, float)):
+                value = cell
+            else:
+                raise TypeError(f"summary metric {metric!r} must be numeric or None, got {cell!r}")
+            values.setdefault((str(row["method"]), str(row["profile"]), str(row["reward_condition"]), metric), []).append(value)
     return values
 
 
@@ -617,19 +668,19 @@ def sanity_checks(
             count += 1
     checks.append(("checkpoint 0 of every learner equals fixed_start at checkpoint 0", ok, f"{count} learner rows compared"))
 
-    overrides = sum(int(r["overrides_total"]) for r in eval_rows)  # type: ignore[arg-type]
+    overrides = sum(_as_int(r["overrides_total"]) for r in eval_rows)
     checks.append(("overrides are 0 in every final evaluation (MaskMode.PERMITTED)", overrides == 0, f"total {overrides}"))
-    block_overrides = sum(int(r["overrides"]) for r in block_rows)  # type: ignore[arg-type]
+    block_overrides = sum(_as_int(r["overrides"]) for r in block_rows)
     checks.append(("overrides are 0 in every training block", block_overrides == 0, f"total {block_overrides}"))
 
     dyna = [r for r in eval_rows if str(r["method"]).startswith("dyna_q")]
-    ok = all(r["planning_updates"] == r["planning_steps"] * r["real_steps"] for r in dyna)  # type: ignore[operator]
+    ok = all(r["planning_updates"] == _as_int(r["planning_steps"]) * _as_int(r["real_steps"]) for r in dyna)
     checks.append(("planning_updates = n * real_steps for every Dyna-Q run", ok, f"{len(dyna)} runs"))
     learners = [r for r in eval_rows if r["method_kind"] == "rl"]
     block_steps: dict[tuple[object, ...], int] = {}
     for r in block_rows:
         key = (r["method"], r["profile"], r["reward_condition"], r["replicate"])
-        block_steps[key] = block_steps.get(key, 0) + int(r["real_steps"])  # type: ignore[arg-type]
+        block_steps[key] = block_steps.get(key, 0) + _as_int(r["real_steps"])
     ok = all(block_steps[(r["method"], r["profile"], r["reward_condition"], r["replicate"])] == r["real_steps"] for r in learners)
     checks.append(("real_steps equals the sum of the training-block real steps", ok, f"{len(learners)} runs"))
 
@@ -642,7 +693,7 @@ def sanity_checks(
     checks.append(("first_set_quit_rate is equal for all methods starting at (2,1,1)", ok, f"{count} runs compared"))
 
     fixed = [r for r in eval_rows if r["method"] == "fixed_start" and r["mean_difficulty_index"] is not None]
-    ok = all(abs(float(r["mean_difficulty_index"]) - 4 / 9) < 1e-12 for r in fixed)  # type: ignore[arg-type]
+    ok = all(abs(_as_float(r["mean_difficulty_index"]) - 4 / 9) < 1e-12 for r in fixed)
     checks.append(("fixed_start has D = 4/9 on every adapted set", ok, f"{len(fixed)} runs"))
     return checks
 
@@ -667,7 +718,7 @@ def _is_nan(value: object) -> bool:
 def _pooled_mean(rows: Sequence[dict[str, object]], method: str, reward: str, metric: str) -> str:
     """Mean over all (profile, replicate) runs of a metric ("n/a" if undefined everywhere)."""
     cells = [r[metric] for r in rows if r["method"] == method and r["reward_condition"] == reward and r[metric] is not None]
-    return f"{math.fsum(float(c) for c in cells) / len(cells):.3f}" if cells else "n/a"  # type: ignore[arg-type]
+    return f"{math.fsum(_as_float(c) for c in cells) / len(cells):.3f}" if cells else "n/a"
 
 
 def write_summary_md(
@@ -719,7 +770,7 @@ def write_summary_md(
         for spec in (m for m in methods if m.is_learner):
             parts = []
             for profile in config.profiles:
-                rates = [float(r["quit_rate"]) for r in block_rows  # type: ignore[arg-type]
+                rates = [_as_float(r["quit_rate"]) for r in block_rows
                          if r["method"] == spec.name and r["profile"] == profile and r["reward_condition"] == reward]
                 parts.append(f"{math.fsum(rates) / len(rates):.3f}")
             out.append(f"| {spec.name} | " + " | ".join(parts) + " |")
@@ -737,7 +788,7 @@ def write_summary_md(
                 "| method | median (reached runs) | censored (never reached) |", "|---|---|---|"]
         for spec in (m for m in methods if m.is_learner):
             runs = [r for r in eval_rows if r["method"] == spec.name and r["reward_condition"] == reward]
-            reached = sorted(float(r["episodes_to_level"]) for r in runs if r["episodes_to_level"] is not None)  # type: ignore[arg-type]
+            reached = sorted(_as_float(r["episodes_to_level"]) for r in runs if r["episodes_to_level"] is not None)
             median = f"{float(np.median(reached)):.1f}" if reached else f"> {config.episodes}"
             out.append(f"| {spec.name} | {median} | {len(runs) - len(reached)} of {len(runs)} |")
         out.append("")
@@ -830,8 +881,8 @@ def write_charts(
                 for profile in config.profiles:
                     row = cell[(name, profile, reward, metric)]
                     defined = row["n"] != 0
-                    values.append(float(row["mean"]) if defined else None)  # type: ignore[arg-type]
-                    intervals.append((float(row["ci_low"]), float(row["ci_high"])) if defined else None)  # type: ignore[arg-type]
+                    values.append(_as_float(row["mean"]) if defined else None)
+                    intervals.append((_as_float(row["ci_low"]), _as_float(row["ci_high"])) if defined else None)
                 groups.append(svg_plot.BarGroup(name, values, intervals))
             text = svg_plot.bar_chart(f"Final evaluation: {label}, {reward} reward", label, list(config.profiles), groups)
             svg_plot.write_svg(svg_dir / f"final_{file_part}_{reward}.svg", text)
@@ -848,7 +899,7 @@ def config_dict(config: ExperimentConfig, methods: Sequence[MethodSpec]) -> dict
     """Every parameter of the experiment (written to config.json)."""
     q = spec_example_config()
     rule = simulation_example_rule_config()
-    return {
+    manifest: dict[str, object] = {
         "label": SYNTHETIC_LABEL,
         "preset": config.preset,
         "master_seed": config.master_seed,
@@ -892,6 +943,10 @@ def config_dict(config: ExperimentConfig, methods: Sequence[MethodSpec]) -> dict
         },
         "caveats": list(caveats(config.replicates)),
     }  # fmt: skip
+    if config.reward_strategy != DEFAULT_REWARD_STRATEGY:  # DEV-009: no key, no text in the default mode
+        manifest["reward_strategy"] = config.reward_strategy
+        manifest["reward_strategy_caveat"] = strategy_caveat(config.reward_strategy)
+    return manifest
 
 
 README_TEXT = f"""{SYNTHETIC_LABEL}
@@ -960,7 +1015,7 @@ def run_experiment(config: ExperimentConfig, out_dir: Path, *, progress: Callabl
     if config.svg:
         charts = write_charts(out_dir, config, methods, results, summary)
         say(f"{charts} charts written")
-    total = {key: math.fsum(float(row[key]) for row in timing) for key in ("train_seconds", "checkpoint_seconds", "eval_seconds")}  # type: ignore[arg-type]
+    total = {key: math.fsum(_as_float(row[key]) for row in timing) for key in ("train_seconds", "checkpoint_seconds", "eval_seconds")}
     timing.append({"method": "TOTAL", "profile": "", "reward_condition": "", "replicate": None, **total})
     write_csv(out_dir / "timing.csv", TIMING_COLUMNS, timing)
     say(f"total {time.perf_counter() - started:.1f} s")
@@ -969,6 +1024,7 @@ def run_experiment(config: ExperimentConfig, out_dir: Path, *, progress: Callabl
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Command-line entry point. Returns the exit code (0 on success)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="DEV-008 experiments on synthetic patients (SIMULATION-ONLY, non-clinical).")
     parser.add_argument("--quick", action="store_true", help="smoke grid: 2 profiles, 2 replicates, 20 episodes")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="master seed")
@@ -978,6 +1034,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--include-all-model", action="store_true", help="also run Dyna-Q with the ALL_OUTCOMES model")
     parser.add_argument("--safety", choices=("none", "level-range"), default="none", help="safety gate (level-range = sensitivity option)")
     parser.add_argument("--no-svg", action="store_true", help="skip the SVG charts")
+    parser.add_argument("--reward-strategy", choices=STRATEGY_NAMES, default=DEFAULT_REWARD_STRATEGY,
+                        help="EXPERIMENTAL non-default training reward (DEV-009); exploratory, not pre-registered")
     args = parser.parse_args(argv)
     if args.seed < 0:
         parser.error("--seed must be >= 0")
@@ -985,12 +1043,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = quick_preset() if args.quick else default_preset()
     changes: dict[str, object] = {
         "master_seed": args.seed, "include_all_model": args.include_all_model, "safety": args.safety, "svg": not args.no_svg,
+        "reward_strategy": args.reward_strategy,
     }
     if args.profiles:
         changes["profiles"] = tuple(name for name in PROFILE_NAMES if name in args.profiles)  # fixed order
-    config = replace(config, **changes)  # type: ignore[arg-type]
+    config = replace(config, **changes)
 
     print("=== DEV-008 experiments: SYNTHETIC, simulation-only, non-clinical ===")
+    if config.reward_strategy != DEFAULT_REWARD_STRATEGY:
+        print(strategy_caveat(config.reward_strategy))
     started = time.perf_counter()
     run_experiment(config, Path(args.out_dir), progress=print)
     print(f"results written to {args.out_dir} in {time.perf_counter() - started:.1f} s")

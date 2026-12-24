@@ -216,11 +216,11 @@ def test_evaluation_never_calls_learn_select_action_decay_or_plan() -> None:
             if self.armed:
                 raise AssertionError(f"{name} called during evaluation")
 
-        def learn(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        def learn(self, *args, **kwargs):
             self._forbidden("learn")
             return super().learn(*args, **kwargs)
 
-        def select_action(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        def select_action(self, *args, **kwargs):
             self._forbidden("select_action")
             return super().select_action(*args, **kwargs)
 
@@ -367,9 +367,9 @@ def test_first_set_is_paired_across_methods_for_the_same_session() -> None:
 
 def test_evaluation_sessions_do_not_depend_on_method_or_call_order() -> None:
     kwargs = dict(master_seed=8, family=FAMILY_EVAL, profile_index=1, replicate=2, sessions=6, session_index=0)
-    forward = evaluate_policy(FixedPolicy(), get_profile("intermediate"), GATE, config(), **kwargs)  # type: ignore[arg-type]
-    evaluate_policy(FixedPolicy(), get_profile("limited"), GATE, config(), **kwargs)  # type: ignore[arg-type]
-    again = evaluate_policy(FixedPolicy(), get_profile("intermediate"), GATE, config(), **kwargs)  # type: ignore[arg-type]
+    forward = evaluate_policy(FixedPolicy(), get_profile("intermediate"), GATE, config(), **kwargs)
+    evaluate_policy(FixedPolicy(), get_profile("limited"), GATE, config(), **kwargs)
+    again = evaluate_policy(FixedPolicy(), get_profile("intermediate"), GATE, config(), **kwargs)
     assert forward == again
 
 
@@ -415,4 +415,4 @@ def test_fresh_patient_of_profile_at_session_has_the_capacity_of_session_n() -> 
 @pytest.mark.parametrize("bad", [True, -1, 1.5, "3", None])
 def test_profile_at_session_rejects_bad_indices(bad: object) -> None:
     with pytest.raises((TypeError, ValueError)):
-        profile_at_session(get_profile("limited"), bad)  # type: ignore[arg-type]
+        profile_at_session(get_profile("limited"), bad)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int session index must be rejected

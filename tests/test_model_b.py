@@ -57,7 +57,7 @@ def test_performance_level_rejects_out_of_range_accuracy(bad: float) -> None:
 
 def test_performance_level_rejects_non_numbers() -> None:
     with pytest.raises(TypeError):
-        performance_level("0.5", PERF)  # type: ignore[arg-type]
+        performance_level("0.5", PERF)  # pyright: ignore[reportArgumentType]  # invalid-input: a string accuracy must be rejected
 
 
 @pytest.mark.parametrize(("medium", "high"), [(0.0, 0.5), (0.7, 0.6), (0.5, 1.1), (math.nan, 0.9)])

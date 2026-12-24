@@ -10,8 +10,10 @@ Important notes:
   NOT an anatomical shoulder angle (open question Q-11 in docs/MDP_DESIGN.md).
 - `simulation_example_config()` is a SIMULATION-ONLY example. Clinical values are
   TBD, requires validation.
-- Model B (Model A plus a fatigue/performance proxy) is experimental and is not
-  implemented here (D-008).
+- Model B (Model A plus a fatigue/performance proxy) is experimental (D-008) and lives
+  outside this module: the performance proxy in `backend/core/performance.py`, the state
+  space in `backend/rl/model_b.py` and its runner in `backend/training/model_b_runner.py`
+  (Proposed, see docs/DECISIONS.md). This module defines only the Model A difficulty part.
 """
 
 import math
@@ -225,6 +227,29 @@ class DifficultyConfig:
             target_zone_tolerance_deg=self.target_zone_tolerances_deg[state.target_zone_level],
             required_repetitions=self.repetition_counts[state.repetitions_level],
         )
+
+
+def difficulty_index(state: DifficultyState, config: DifficultyConfig) -> float:
+    """Equal-weight difficulty of a state in [0, 1] (descriptive; no clinical meaning).
+
+    Per dimension h = level/(n-1) if a higher level is harder, (n-1-level)/(n-1) if a higher
+    level is easier (0 if the dimension has one level). D = (h_angle + h_zone + h_reps) / 3.
+
+    Moved unchanged from `experiments.analysis` in DEV-009 (D-064) so that the reward
+    strategies in `backend` can read D without importing `experiments` (D-043).
+    """
+    total = 0.0
+    for dimension in DIMENSIONS:
+        count = config.level_count(dimension)
+        level = state.level(dimension)
+        if count == 1:
+            part = 0.0
+        elif HARDER_DIRECTION[dimension] == +1:
+            part = level / (count - 1)
+        else:
+            part = (count - 1 - level) / (count - 1)
+        total += part
+    return total / len(DIMENSIONS)
 
 
 def simulation_example_config() -> DifficultyConfig:

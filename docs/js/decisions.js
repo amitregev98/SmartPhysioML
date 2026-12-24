@@ -10,6 +10,9 @@
 import { normalizeState, angleDeg, toleranceDeg, repsOf } from "./difficulty.js";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Stored session documents are not validated: numbers count only if they are finite numbers (AUD-001 F-03).
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const list = (v) => (Array.isArray(v) ? v : []);
 
 export const ACTION_TEXT = Object.freeze({
   KEEP: "Same level",
@@ -31,18 +34,20 @@ export const levelLabel = (difficulty) => {
 
 /** One row per set of a saved session, with the decision taken after it (null after the last set). */
 export function sessionRows(session) {
-  const sets = session.setResults || [];
-  const decisions = session.decisions || [];
-  return sets.map((s, i) => {
+  const sets = list(session.setResults);
+  const decisions = list(session.decisions);
+  return sets.map((s0, i) => {
+    const s = s0 || {};
     const d = decisions[i] || null;
     const action = d ? d.executed : null;
+    const hits = num(s.hits), reps = num(s.reps), quality = num(s.quality);
     return {
       set: i + 1,
       label: levelLabel(s.difficulty),
-      hits: s.hits,
-      reps: s.reps,
-      pct: s.reps ? Math.round((100 * s.hits) / s.reps) : 0,
-      quality: s.quality === null || s.quality === undefined ? null : Math.round(100 * s.quality),
+      hits,
+      reps,
+      pct: reps && hits !== null ? Math.round((100 * hits) / reps) : 0,
+      quality: quality === null ? null : Math.round(100 * quality),
       decision: d && {
         action,
         text: ACTION_TEXT[action] || action,
@@ -96,7 +101,7 @@ export function decisionsHtml(sessions, { limit = 5 } = {}) {
            </div><div class="why">${esc(r.decision.reason)}</div>`
         : `<div class="why">${s.completed === false ? "The patient stopped here." : "Last set — the next session starts at this level."}</div>`;
       return `<div class="dec-row"><div class="dec-top"><span class="strong">Set ${r.set}</span><span class="muted small">${esc(r.label)}</span></div>
-        <div class="small">${r.hits} of ${r.reps} targets · ${r.pct}%${q}</div>${dec}</div>`;
+        <div class="small">${r.hits ?? "–"} of ${r.reps ?? "–"} targets · ${r.pct}%${q}</div>${dec}</div>`;
     }).join("");
     return `<details class="dec-session"><summary><span class="strong">${esc(date)}</span>
       <span class="muted small">${rows.length} set${rows.length === 1 ? "" : "s"}</span>${status}</summary>${body}</details>`;

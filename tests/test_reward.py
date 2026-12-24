@@ -356,17 +356,17 @@ def test_objects_without_the_observable_fields_raise_type_error() -> None:
     from backend.simulation.patient import LatentSnapshot, SetResult
 
     latent = LatentSnapshot(0, 1, 100.0, 0.0, 0.1)
-    result = SetResult(ExerciseSettings(30, 5, 3), E1, latent)  # type: ignore[arg-type]
+    result = SetResult(ExerciseSettings(30, 5, 3), E1, latent)  # pyright: ignore[reportArgumentType]  # test-double: E1 is a minimal fake observation, not a SetObservation
     for bad in (latent, result, {"required_repetitions": 5}, "observation", None, 3):
         with pytest.raises(TypeError):
-            reward_for_step(bad, CONTINUE, CFG)  # type: ignore[arg-type]
+            reward_for_step(bad, CONTINUE, CFG)  # pyright: ignore[reportArgumentType]  # invalid-input: objects without the observable fields must raise TypeError
 
 
 def test_outcome_and_config_types_are_checked() -> None:
     with pytest.raises(TypeError):
-        reward_for_step(E1, "continue", CFG)  # type: ignore[arg-type]
+        reward_for_step(E1, "continue", CFG)  # pyright: ignore[reportArgumentType]  # invalid-input: a string is not a RewardOutcome
     with pytest.raises(TypeError):
-        reward_for_step(E1, CONTINUE, {"accuracy_weight": 1.0})  # type: ignore[arg-type]
+        reward_for_step(E1, CONTINUE, {"accuracy_weight": 1.0})  # pyright: ignore[reportArgumentType]  # invalid-input: a dict is not a RewardConfig
 
 
 # --- invariants and properties ---------------------------------------------------------------
@@ -517,5 +517,10 @@ def test_reward_package_imports_nothing_from_backend() -> None:
         own = {m for m in imported_modules(path) if m == "backend" or m.startswith("backend.")}
         # the package __init__ re-exports its own module; nothing outside backend.reward is allowed
         assert all(m == "backend.reward" or m.startswith("backend.reward.") for m in own), (path.name, own)
-        if path.name != "__init__.py":
+        if path.name == "strategies.py":
+            # DEV-009 (D-064): the strategies build on the default reward of the same package and
+            # import nothing else from backend (INT-001: the only allowed sibling import).
+            sibling = "backend.reward.set_reward"
+            assert all(m == sibling or m.startswith(sibling + ".") for m in own), (path.name, own)
+        elif path.name != "__init__.py":
             assert not own, (path.name, own)  # the implementation module imports nothing from backend

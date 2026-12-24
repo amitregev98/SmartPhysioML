@@ -56,9 +56,9 @@ def test_index_error_cases() -> None:
     with pytest.raises(IndexError):
         space.state_at(-1)
     with pytest.raises(TypeError):
-        space.state_at(1.0)  # type: ignore[arg-type]
+        space.state_at(1.0)  # pyright: ignore[reportArgumentType]  # invalid-input: a float index must be rejected
     with pytest.raises(TypeError):
-        space.state_at(True)  # type: ignore[arg-type]
+        space.state_at(True)
 
 
 def test_foreign_state_is_rejected() -> None:
@@ -66,7 +66,7 @@ def test_foreign_state_is_rejected() -> None:
     with pytest.raises(ValueError):
         space.index_of(DifficultyState(5, 0, 0))
     with pytest.raises(TypeError):
-        space.index_of((0, 0, 0))  # type: ignore[arg-type]
+        space.index_of((0, 0, 0))  # pyright: ignore[reportArgumentType]  # invalid-input: a plain tuple is not a DifficultyState
 
 
 def test_equal_configs_enumerate_identically() -> None:
@@ -89,8 +89,8 @@ def test_action_helpers_reject_invalid_input() -> None:
     with pytest.raises(IndexError):
         action_at(-1)
     with pytest.raises(TypeError):
-        action_at(1.0)  # type: ignore[arg-type]
+        action_at(1.0)  # pyright: ignore[reportArgumentType]  # invalid-input: a float index must be rejected
     with pytest.raises(TypeError):
-        action_at(True)  # type: ignore[arg-type]
+        action_at(True)
     with pytest.raises(TypeError):
-        action_index(1)  # type: ignore[arg-type]
+        action_index(1)  # pyright: ignore[reportArgumentType]  # invalid-input: a plain int is not an Action

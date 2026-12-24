@@ -28,7 +28,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from backend.core.actions import Action, difficulty_direction
-from backend.core.difficulty import DIMENSIONS, HARDER_DIRECTION, DifficultyConfig, DifficultyState
+from backend.core.difficulty import DifficultyConfig, DifficultyState, difficulty_index
 from backend.reward import RewardConfig, RewardOutcome, reward_for_step
 from backend.training.evaluation import FAMILY_BOOTSTRAP, seed_sequence
 from backend.training.runner import EpisodeLog, TrainingConfig
@@ -43,24 +43,8 @@ BOOTSTRAP_LEVEL = 0.95
 # ----------------------------------------------------------------------------------------
 
 
-def difficulty_index(state: DifficultyState, config: DifficultyConfig) -> float:
-    """Equal-weight difficulty of a state in [0, 1] (descriptive; no clinical meaning).
-
-    Per dimension h = level/(n-1) if a higher level is harder, (n-1-level)/(n-1) if a higher
-    level is easier (0 if the dimension has one level). D = (h_angle + h_zone + h_reps) / 3.
-    """
-    total = 0.0
-    for dimension in DIMENSIONS:
-        count = config.level_count(dimension)
-        level = state.level(dimension)
-        if count == 1:
-            part = 0.0
-        elif HARDER_DIRECTION[dimension] == +1:
-            part = level / (count - 1)
-        else:
-            part = (count - 1 - level) / (count - 1)
-        total += part
-    return total / len(DIMENSIONS)
+# `difficulty_index` lives in `backend.core.difficulty` since DEV-009 (D-064); the same function
+# object is re-exported here, so every caller and every D value is unchanged.
 
 
 @dataclass(frozen=True)
@@ -149,7 +133,13 @@ def session_metrics(
     directions = [difficulty_direction(step.executed_action) for step in steps]
     returns = {}
     for name, reward_config in reward_configs.items():
-        rewards = [reward_for_step(s.observation, s.reward_outcome, reward_config).total for s in steps]
+        # The change cost is charged as in the runner (INT-001, AUD-002 B-01; review R-5).
+        rewards = [
+            reward_for_step(
+                s.observation, s.reward_outcome, reward_config, difficulty_changed=s.executed_action is not Action.KEEP
+            ).total
+            for s in steps
+        ]
         discounted = [gamma**t * r for t, r in enumerate(rewards)]  # gamma^(t-1) with t = 1, 2, ...
         returns[name] = (math.fsum(rewards), math.fsum(discounted))
 

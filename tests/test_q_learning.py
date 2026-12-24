@@ -175,7 +175,7 @@ def test_epsilon_schedule_value_rejects_bad_counts() -> None:
     schedule = EpsilonSchedule(0.5)
     for bad, error in ((-1, ValueError), (1.0, TypeError), (True, TypeError)):
         with pytest.raises(error):
-            schedule.value(bad)  # type: ignore[arg-type]
+            schedule.value(bad)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int decay count must be rejected
 
 
 @pytest.mark.parametrize(
@@ -195,14 +195,14 @@ def test_epsilon_schedule_value_rejects_bad_counts() -> None:
 )
 def test_invalid_config(alpha: object, gamma: object, q0: object, error: type[Exception]) -> None:
     with pytest.raises(error):
-        QLearningConfig(alpha, gamma, EpsilonSchedule(0.1), q0)  # type: ignore[arg-type]
+        QLearningConfig(alpha, gamma, EpsilonSchedule(0.1), q0)  # pyright: ignore[reportArgumentType]  # invalid-input: parametrized non-real learning parameters must be rejected
 
 
 def test_config_boundaries_are_accepted_and_epsilon_type_checked() -> None:
     QLearningConfig(1.0, 0.0, EpsilonSchedule(0.0))
     QLearningConfig(1e-9, 1.0, EpsilonSchedule(1.0))
     with pytest.raises(TypeError):
-        QLearningConfig(0.1, 0.9, 0.1)  # type: ignore[arg-type]
+        QLearningConfig(0.1, 0.9, 0.1)  # pyright: ignore[reportArgumentType]  # invalid-input: a float is not an EpsilonSchedule
 
 
 def test_invalid_agent_construction() -> None:
@@ -212,11 +212,11 @@ def test_invalid_agent_construction() -> None:
         (True, 3, TypeError), (3, 2.0, TypeError), ("3", 3, TypeError),
     ):
         with pytest.raises(error):
-            QLearningAgent(n_states, n_actions, config, rng)  # type: ignore[arg-type]
+            QLearningAgent(n_states, n_actions, config, rng)  # pyright: ignore[reportArgumentType]  # invalid-input: parametrized non-int table sizes must be rejected
     with pytest.raises(TypeError):
-        QLearningAgent(3, 3, config, np.random.RandomState(0))  # type: ignore[arg-type]
+        QLearningAgent(3, 3, config, np.random.RandomState(0))  # pyright: ignore[reportArgumentType]  # invalid-input: a legacy RandomState is not a Generator
     with pytest.raises(TypeError):
-        QLearningAgent(3, 3, "config", rng)  # type: ignore[arg-type]
+        QLearningAgent(3, 3, "config", rng)  # pyright: ignore[reportArgumentType]  # invalid-input: a string is not a QLearningConfig
 
 
 def test_invalid_state_action_mask_reward_flags() -> None:
@@ -224,13 +224,13 @@ def test_invalid_state_action_mask_reward_flags() -> None:
     ok = M1
     for bad, error in ((3, IndexError), (-1, IndexError), (1.0, TypeError), (True, TypeError), (None, TypeError)):
         with pytest.raises(error):
-            agent.select_action(bad, ok)  # type: ignore[arg-type]
+            agent.select_action(bad, ok)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int state index must be rejected
         with pytest.raises(error):
-            agent.learn(bad, 0, 1.0, 0, ok, terminal=False, truncated=False)  # type: ignore[arg-type]
+            agent.learn(bad, 0, 1.0, 0, ok, terminal=False, truncated=False)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int state index must be rejected
         with pytest.raises(error):
-            agent.learn(0, bad, 1.0, 0, ok, terminal=False, truncated=False)  # type: ignore[arg-type]
+            agent.learn(0, bad, 1.0, 0, ok, terminal=False, truncated=False)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int action index must be rejected
         with pytest.raises(error):
-            agent.learn(0, 0, 1.0, bad, ok, terminal=False, truncated=False)  # type: ignore[arg-type]
+            agent.learn(0, 0, 1.0, bad, ok, terminal=False, truncated=False)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int next-state index must be rejected
     bad_masks = (
         (np.array([1, 1, 1]), TypeError),  # not bool
         ([True, True, True], TypeError),  # not an ndarray
@@ -240,20 +240,20 @@ def test_invalid_state_action_mask_reward_flags() -> None:
     )
     for bad_mask, error in bad_masks:
         with pytest.raises(error):
-            agent.select_action(0, bad_mask)  # type: ignore[arg-type]
+            agent.select_action(0, bad_mask)  # pyright: ignore[reportArgumentType]  # invalid-input: a mask that is not a bool ndarray must be rejected
         with pytest.raises(error):
-            agent.greedy_action(0, bad_mask)  # type: ignore[arg-type]
+            agent.greedy_action(0, bad_mask)  # pyright: ignore[reportArgumentType]  # invalid-input: a mask that is not a bool ndarray must be rejected
         with pytest.raises(error):
-            agent.learn(0, 0, 1.0, 1, bad_mask, terminal=False, truncated=False)  # type: ignore[arg-type]
+            agent.learn(0, 0, 1.0, 1, bad_mask, terminal=False, truncated=False)  # pyright: ignore[reportArgumentType]  # invalid-input: a next mask that is not a bool ndarray must be rejected
     for reward, error in (
         (True, TypeError), ("1", TypeError), (None, TypeError),
         (float("nan"), ValueError), (float("inf"), ValueError), (-float("inf"), ValueError), (10**400, ValueError),
     ):
         with pytest.raises(error):
-            agent.learn(0, 0, reward, 1, ok, terminal=False, truncated=False)  # type: ignore[arg-type]
+            agent.learn(0, 0, reward, 1, ok, terminal=False, truncated=False)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-real reward must be rejected
     for flags in (dict(terminal=1, truncated=False), dict(terminal=False, truncated=None)):
         with pytest.raises(TypeError):
-            agent.learn(0, 0, 1.0, 1, ok, **flags)  # type: ignore[arg-type]
+            agent.learn(0, 0, 1.0, 1, ok, **flags)  # pyright: ignore[reportArgumentType]  # invalid-input: non-bool terminal/truncated flags must be rejected
     assert agent.real_steps == 0 and agent.update_counts.sum() == 0  # failed calls changed nothing
     assert (agent.q_table == 0).all()
 

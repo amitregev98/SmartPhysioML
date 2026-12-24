@@ -11,7 +11,14 @@ const DAY = 24 * 3600 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-const pct = (x) => Math.round(x * 100) + "%";
+
+// Saved sessions are written by the patient's own app, but the stored documents are not validated, and
+// the physiotherapist sees them too. Nothing stored goes into HTML as is: numbers are shown only if
+// they are finite numbers ("–" otherwise), and any text is escaped (AUD-001 F-03).
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const shown = (v) => (num(v) === null ? "–" : String(v));
+const pct = (x) => (num(x) === null ? "–" : Math.round(x * 100) + "%");
 
 export function fmtDate(iso, today = new Date()) {
   const d = new Date(iso);
@@ -19,7 +26,7 @@ export function fmtDate(iso, today = new Date()) {
   if (dayKey(d) === dayKey(new Date(today - DAY))) return "Yesterday";
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
-const fmtDuration = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+const fmtDuration = (sec) => (num(sec) === null ? "–" : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`);
 
 /** "Trained today" / "Last: 3 days ago" / "Not trained yet" */
 export function lastTrainedText(sessions, today = new Date()) {
@@ -43,7 +50,8 @@ function calendar(sessions, today) {
 }
 
 function chart(sessions) {
-  const pts = sessions.slice(-20).map((s) => s.maxAngle);
+  const pts = sessions.slice(-20).map((s) => num(s.maxAngle)).filter((v) => v !== null);
+  if (!pts.length) return "";
   const x = (i) => 44 + (pts.length === 1 ? 126 : (i * 252) / (pts.length - 1));
   const y = (v) => 140 - ((Math.max(90, Math.min(180, v)) - 90) / 90) * 124;
   const grid = [180, 150, 120, 90].map((v) =>
@@ -66,13 +74,15 @@ export function renderProgressInto(el, sessions, today = new Date()) {
     return;
   }
   const first = sessions[0], last = sessions[sessions.length - 1];
-  const gain = last.maxAngle - first.maxAngle;
-  const avg = sessions.reduce((a, s) => a + s.successRate, 0) / sessions.length;
+  const gain = num(last.maxAngle) !== null && num(first.maxAngle) !== null ? last.maxAngle - first.maxAngle : null;
+  const rates = sessions.map((s) => num(s.successRate)).filter((v) => v !== null);
+  const avg = rates.length ? rates.reduce((a, v) => a + v, 0) / rates.length : null;
+  const level = (s) => shown(s.level);
   const rows = sessions.slice(-6).reverse().map((s) => `
     <div class="srow">
-      <div><div class="d">${fmtDate(s.date, today)}</div>
-        <div class="m">${fmtDuration(s.durationSec)} · ${s.sets} sets · Level ${s.level}</div></div>
-      <div><div class="a">${s.maxAngle}°</div><div class="r">${pct(s.successRate)} success</div></div>
+      <div><div class="d">${esc(fmtDate(s.date, today))}</div>
+        <div class="m">${fmtDuration(s.durationSec)} · ${shown(s.sets)} sets · Level ${level(s)}</div></div>
+      <div><div class="a">${shown(s.maxAngle)}°</div><div class="r">${pct(s.successRate)} success</div></div>
     </div>`).join("");
   el.innerHTML = `
     <div class="card">
@@ -83,14 +93,14 @@ export function renderProgressInto(el, sessions, today = new Date()) {
     </div>
     <div class="card">
       <div class="muted small">Max shoulder angle</div>
-      <div class="big-row"><span class="big">${last.maxAngle}°</span>
-        <span class="chip teal">${gain > 0 ? `+${gain}° since first session` : `First session ${first.maxAngle}°`}</span></div>
+      <div class="big-row"><span class="big">${shown(last.maxAngle)}°</span>
+        <span class="chip teal">${gain > 0 ? `+${gain}° since first session` : `First session ${shown(first.maxAngle)}°`}</span></div>
       ${chart(sessions)}
     </div>
     <div class="tiles">
       <div class="tile"><div class="k">Sessions</div><div class="v">${sessions.length}</div></div>
       <div class="tile"><div class="k">Avg success</div><div class="v">${pct(avg)}</div></div>
-      <div class="tile"><div class="k">Level</div><div class="v">${first.level === last.level ? last.level : `${first.level} → ${last.level}`}</div></div>
+      <div class="tile"><div class="k">Level</div><div class="v">${level(first) === level(last) ? level(last) : `${level(first)} → ${level(last)}`}</div></div>
     </div>
     <div class="card list"><div class="card-title">Recent sessions</div>${rows}</div>
     ${sessions.some((s) => s.sample) ? '<p class="fineprint">Includes sample data</p>' : ""}`;

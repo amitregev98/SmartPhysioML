@@ -73,9 +73,9 @@ def test_config_validation() -> None:
             DynaQConfig(bad)
     for bad_type in (1.5, True, "3", None):
         with pytest.raises(TypeError):
-            DynaQConfig(bad_type)  # type: ignore[arg-type]
+            DynaQConfig(bad_type)  # pyright: ignore[reportArgumentType]  # invalid-input: a non-int planning_steps must be rejected
     with pytest.raises(TypeError):
-        DynaQConfig(1, "last")  # type: ignore[arg-type]
+        DynaQConfig(1, "last")  # pyright: ignore[reportArgumentType]  # invalid-input: a string is not a ModelKind
 
 
 def test_constructor_validation() -> None:
@@ -83,9 +83,9 @@ def test_constructor_validation() -> None:
     with pytest.raises(ValueError):
         DynaQAgent(3, 3, toy_config(), DynaQConfig(1), explore, explore)  # same generator object
     with pytest.raises(TypeError):
-        DynaQAgent(3, 3, toy_config(), DynaQConfig(1), explore, 5)  # type: ignore[arg-type]
+        DynaQAgent(3, 3, toy_config(), DynaQConfig(1), explore, 5)  # pyright: ignore[reportArgumentType]  # invalid-input: an int is not a planning Generator
     with pytest.raises(TypeError):
-        DynaQAgent(3, 3, toy_config(), 100, explore, np.random.default_rng(2))  # type: ignore[arg-type]
+        DynaQAgent(3, 3, toy_config(), 100, explore, np.random.default_rng(2))  # pyright: ignore[reportArgumentType]  # invalid-input: an int is not a DynaQConfig
 
 
 def test_plan_pair_on_an_unobserved_pair_raises_key_error_and_plan_on_an_empty_model_raises_runtime_error() -> None:
@@ -101,7 +101,7 @@ def test_plan_pair_on_an_unobserved_pair_raises_key_error_and_plan_on_an_empty_m
     with pytest.raises(IndexError):
         agent.plan_pair(3, 0)
     with pytest.raises(TypeError):
-        agent.plan(1.0)  # type: ignore[arg-type]
+        agent.plan(1.0)  # pyright: ignore[reportArgumentType]  # invalid-input: a float number of planning steps must be rejected
     with pytest.raises(ValueError):
         agent.plan(-1)
 
@@ -299,8 +299,16 @@ def test_p6_planning_does_not_change_epsilon_or_the_decay_count() -> None:
 class SpyAgent(DynaQAgent):
     """Records every planned pair and every TD update."""
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+    def __init__(
+        self,
+        n_states: int,
+        n_actions: int,
+        config: QLearningConfig,
+        dyna: DynaQConfig,
+        exploration_rng: np.random.Generator,
+        planning_rng: np.random.Generator,
+    ) -> None:
+        super().__init__(n_states, n_actions, config, dyna, exploration_rng, planning_rng)
         self.planned: list[tuple[int, int]] = []
         self.rewards: list[float] = []
 
@@ -308,7 +316,7 @@ class SpyAgent(DynaQAgent):
         self.planned.append((state, action))
         return super().plan_pair(state, action)
 
-    def update(self, state, action, reward, next_state, next_mask, *, terminal, truncated) -> float:  # type: ignore[no-untyped-def]
+    def update(self, state, action, reward, next_state, next_mask, *, terminal, truncated) -> float:
         self.rewards.append(reward)
         return super().update(state, action, reward, next_state, next_mask, terminal=terminal, truncated=truncated)
 

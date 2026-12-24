@@ -32,8 +32,11 @@ from backend.core.actions import Action, difficulty_direction
 from backend.core.difficulty import DifficultyConfig, DifficultyState, simulation_example_config
 from backend.core.transitions import apply_action
 from backend.reward import (
+    STRATEGY_NAMES,
     RewardConfig,
     RewardOutcome,
+    RewardStrategy,
+    make_strategy,
     simulation_example_challenge_config,
     simulation_example_reward_config,
 )
@@ -53,6 +56,7 @@ from backend.training import (
     mask_table,
     run_training,
 )
+from experiments.console import use_utf8_output
 
 # [SIM] values. Fixed before any run and not tuned afterwards.
 DEFAULT_EPISODES = 300
@@ -134,6 +138,21 @@ def build_reward(name: str) -> RewardConfig:
     return reward
 
 
+def build_strategy(name: str, reward: RewardConfig) -> RewardStrategy | None:
+    """The experimental reward strategy (DEV-009, D-064), or None for the default reward.
+
+    The discount of potential shaping is the learner's own gamma (`spec_example_config`).
+    """
+    discount = spec_example_config().discount if name == "potential_shaping" else None
+    return make_strategy(name, reward, discount=discount)
+
+
+def print_strategy(strategy: RewardStrategy) -> None:
+    """One configuration line for a non-default strategy; nothing is printed for the default."""
+    parameters = ", ".join(f"{key} = {value}" for key, value in vars(strategy).items() if key != "base")
+    print(f"  reward strategy: {strategy.name} ({parameters}) [SIM, EXPERIMENTAL, TBD - requires validation]")
+
+
 def print_configuration(args: argparse.Namespace, agent: QLearningAgent, config: TrainingConfig, space: StateSpace) -> None:
     """Configuration with the evidence label of every value."""
     q_config = agent.config
@@ -148,6 +167,8 @@ def print_configuration(args: argparse.Namespace, agent: QLearningAgent, config:
         f"minimum = {eps.minimum} [EVID, interpreted from Tsiakas 2015 section 6]"
     )
     print(f"  reward: {args.reward} [SIM]   safety: {args.safety} [SIM]   mask mode: {config.mask_mode.value} [SIM]")
+    if config.reward_strategy is not None:
+        print_strategy(config.reward_strategy)
     print(
         f"  update: executed action, {MASK_DESCRIPTIONS[config.mask_mode]}; "
         "terminal = completed or quit, truncated = safety stop"
@@ -256,7 +277,7 @@ def print_policy(
     print()
 
 
-def print_caveats(reward_name: str) -> None:
+def print_caveats(reward_name: str, strategy: RewardStrategy | None = None) -> None:
     """The closing caveats. The easy-bias line is always printed (RESEARCH_NOTES section 8.4)."""
     print("Caveats")
     print(
@@ -265,12 +286,22 @@ def print_caveats(reward_name: str) -> None:
     )
     if reward_name == "challenge":
         print("  The challenge reward is EXPERIMENTAL: its success band is an unapproved difficulty target.")
+    if strategy is not None:
+        print(
+            f"  The reward strategy {strategy.name} is EXPERIMENTAL and non-default: its coefficients are simulation"
+            " placeholders, not clinical values (TBD - requires validation)."
+        )
+        if strategy.uses_history:
+            print("  It is history-dependent (not Markov under Model A): results are descriptive only.")
+        if strategy.name == "potential_shaping":
+            print("  Policy invariance is only expected in an idealised stationary MDP, not claimed for Model A.")
     print("  One seed and one patient: this is a smoke demonstration of the training loop, not an evaluation.")
     print("  All values are simulation assumptions. Not clinically validated. Not a medical device.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the demo and return the exit code (0 on success)."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="Training demo with a synthetic patient (SIMULATION-ONLY).")
     parser.add_argument("--agent", choices=sorted(AGENT_BUILDERS), default="q-learning", help="learning agent")
     parser.add_argument(
@@ -290,6 +321,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=_non_negative_int, default=DEFAULT_SEED, help="seed of all random streams")
     parser.add_argument("--sets-per-session", type=_sets_per_session, default=DEFAULT_SETS_PER_SESSION)
     parser.add_argument("--reward", choices=("default", "challenge"), default="default", help="reward configuration")
+    parser.add_argument(
+        "--reward-strategy",
+        choices=STRATEGY_NAMES,
+        default="default",
+        help="EXPERIMENTAL non-default reward strategy (DEV-009); default = the unchanged default reward",
+    )
     parser.add_argument("--mask", choices=("permitted", "valid"), default="permitted", help="selection mask mode")
     parser.add_argument("--safety", choices=("none", "level-range"), default="none", help="safety constraints")
     args = parser.parse_args(argv)
@@ -302,13 +339,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     difficulty = simulation_example_config()
     space = StateSpace(difficulty)
+    reward = build_reward(args.reward)
+    strategy = build_strategy(args.reward_strategy, reward)
     config = TrainingConfig(
         difficulty=difficulty,
-        reward=build_reward(args.reward),
+        reward=reward,
         initial_state=DifficultyState(*INITIAL_LEVELS),
         sets_per_session=args.sets_per_session,
         episodes=args.episodes,
         mask_mode=MaskMode(args.mask),
+        reward_strategy=strategy,
     )
     gate = build_gate(args.safety, difficulty)
     streams = make_streams(args.seed)
@@ -328,7 +368,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print_counters(log, agent)
     print_q_summary(agent, space, config.initial_state)
     print_policy(agent, config, gate, space)
-    print_caveats(args.reward)
+    print_caveats(args.reward, strategy)
     return 0
 
 

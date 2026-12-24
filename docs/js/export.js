@@ -10,9 +10,14 @@
 
 import { normalizeState, angleDeg, toleranceDeg, repsOf } from "./difficulty.js";
 
+// A text cell starting with = + - @ (or a tab / carriage return) could run as a formula when the file
+// is opened in a spreadsheet; it gets a leading ' so it stays text (AUD-001 S-04). Numbers are never
+// changed, so a negative error such as -3.6 stays a number.
+const FORMULA_START = /^[=+\-@\t\r]/;
 const cell = (v) => {
   if (v === null || v === undefined) return "";
-  const s = String(v);
+  let s = String(v);
+  if (typeof v !== "number" && FORMULA_START.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const toCsv = (header, rows) => [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
@@ -31,9 +36,13 @@ export function sessionsCsv(sessions, participant = "") {
   const rows = [];
   for (const s of [...sessions].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     const perf = s.perf || {};
-    (s.setResults || []).forEach((set, i) => {
+    // A stored session is read back from the browser, so a damaged record may hold something other
+    // than an array here; it then contributes no rows instead of stopping the export (INT-001W R-2).
+    const setResults = Array.isArray(s.setResults) ? s.setResults : [];
+    const decisions = Array.isArray(s.decisions) ? s.decisions : [];
+    setResults.forEach((set, i) => {
       const d = normalizeState(set.difficulty);
-      const dec = (s.decisions || [])[i];
+      const dec = decisions[i];
       rows.push([
         participant, s.date, s.side, s.completed === false ? "no" : "yes", i + 1, angleDeg(d), toleranceDeg(d),
         set.reps, set.hits, set.reps ? round(set.hits / set.reps) : null,

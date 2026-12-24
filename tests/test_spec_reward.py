@@ -5,7 +5,6 @@ All values are [SIM] examples, not clinical.
 
 from dataclasses import replace
 import math
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -19,16 +18,17 @@ from backend.reward.set_reward import (
     simulation_example_reward_config,
 )
 from backend.rl.model_b import ModelBStateSpace
+from backend.rl.q_learning import QLearningAgent
 from backend.rl.spaces import NUMBER_OF_ACTIONS
 from backend.safety.gate import SafetyGate
 from backend.training.model_b_runner import run_episode_model_b
-from tests.test_training_runner import FakePatient, SpyAgent, greedy_config, training_config
+from tests.test_training_runner import FakeObservation, FakePatient, SpyAgent, greedy_config, training_config
 
 SPEC = ChallengeShapingConfig(weight=1.0, band_low=0.6, band_high=0.9, ramp=0.3, floor=-1.0, ramp_high=0.1)
 
 
-def observation(accuracy: float, reps: int = 5) -> SimpleNamespace:
-    return SimpleNamespace(
+def observation(accuracy: float, reps: int = 5) -> FakeObservation:
+    return FakeObservation(
         required_repetitions=reps, completed_repetitions=reps, completed=True, early_termination=False,
         target_accuracy=accuracy, movement_quality=None, completion_time_s=3.0 * reps,
     )
@@ -82,7 +82,7 @@ def test_change_cost_default_is_off() -> None:
 
 def test_difficulty_changed_must_be_bool() -> None:
     with pytest.raises(TypeError):
-        reward_for_step(observation(0.8), RewardOutcome.CONTINUE, simulation_example_reward_config(), difficulty_changed=1)  # type: ignore[arg-type]
+        reward_for_step(observation(0.8), RewardOutcome.CONTINUE, simulation_example_reward_config(), difficulty_changed=1)  # pyright: ignore[reportArgumentType]  # invalid-input: an int flag must be rejected
 
 
 def test_min_total_includes_change_cost_and_negative_challenge() -> None:
@@ -124,9 +124,7 @@ def test_quit_stays_terminal_even_when_continuing() -> None:
 # --- D-053: loading a Q-table (ensemble prior) -------------------------------------------------------
 
 
-def _agent() -> "QLearningAgent":
-    from backend.rl.q_learning import QLearningAgent
-
+def _agent() -> QLearningAgent:
     return QLearningAgent(4, NUMBER_OF_ACTIONS, greedy_config(), np.random.default_rng(0))
 
 

@@ -37,6 +37,7 @@ from backend.reward import (
 )
 from backend.simulation.patient import SyntheticPatient
 from backend.simulation.profiles import all_profiles
+from experiments.console import use_utf8_output
 
 BANNER = "SIMULATION-ONLY. Not clinically validated. Not a medical device."
 SAMPLES_PER_CELL = 200  # [SIM] first sets per (profile, demo state) in section [5]
@@ -310,6 +311,7 @@ def section_diagnostic(seed: int, plain: RewardConfig, shaped: RewardConfig) -> 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the script. Returns 0."""
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="Reward curves (SIMULATION-ONLY).")
     parser.add_argument("--seed", type=int, default=2026, help="seed of the diagnostic (default 2026)")
     parser.add_argument("--svg-dir", type=Path, default=None, help="write SVG charts to this directory (optional)")
