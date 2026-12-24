@@ -26,6 +26,7 @@ import numpy as np
 from backend.core.performance import simulation_example_performance_config
 from backend.rl.dyna_q import ModelKind
 from backend.rl.model_b import ModelBStateSpace
+from backend.rl.progression import MIN_HIGH_STREAK
 from backend.rl.spaces import NUMBER_OF_ACTIONS
 from backend.core.difficulty import simulation_example_config
 
@@ -85,6 +86,8 @@ def test_shipped_prior_matches_the_pre_training_constants() -> None:
     assert _model_a_js()["learning"] == {
         "learningRate": 0.1, "discount": 0.9, "initialQ": 0.0, "planningSteps": settings["planningSteps"],
         "modelKind": settings["modelKind"], "onlineEpsilon": 0.05, "continueAcrossSessions": pretrain.CONTINUE_ACROSS_SESSIONS,
+        # PR #10 (D-099): the run-time progression rule, the Python constant when the rule is on
+        "progressionMinHighStreak": MIN_HIGH_STREAK if pretrain.PROGRESSION else None,
     }
 
 

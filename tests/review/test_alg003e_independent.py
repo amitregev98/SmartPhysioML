@@ -32,7 +32,10 @@ ROOT = Path(__file__).resolve().parents[2]
 RC = ROOT / "results" / "alg003e" / "root_causes"
 PA = ROOT / "results" / "alg003e" / "profiles"
 PROFILES = ["limited", "intermediate", "advanced", "fatigue_sensitive", "gradually_improving", "variable"]
-PRIOR_SHA256 = "521d8da08ac238d9ca040b2051ffe11150427562d0039d3767ab2f3cf31c8518"
+# Working-copy bytes (core.autocrlf). Version 1 (ALG-003E, commit 0f1b6f4): the prior the E0 record was made with.
+PRIOR_SHA256_V1 = "521d8da08ac238d9ca040b2051ffe11150427562d0039d3767ab2f3cf31c8518"
+# PR #10 replaced the prior on purpose (mixed targets, D-098); the pin now guards that prior against overwrites.
+PRIOR_SHA256 = "b2f93d36d3705826a7fc41ee2ff724a1582183c6794739a9650f4d0f00a6a5bb"
 
 needs_rc = pytest.mark.skipif(not (RC / "runs.csv").exists(), reason="results/alg003e/root_causes not generated")
 needs_pa = pytest.mark.skipif(not (PA / "claims.csv").exists(), reason="results/alg003e/profiles not generated")
@@ -177,7 +180,7 @@ def test_e0_record() -> None:
     assert e0["e0a_passed"] and e0["e0b_passed"]
     assert e0["e0b_max_abs_dq"] <= 5e-7
     assert e0["e0b_differing_greedy_states"] == []
-    assert e0["prior_sha256_before"] == e0["prior_sha256_after"] == PRIOR_SHA256
+    assert e0["prior_sha256_before"] == e0["prior_sha256_after"] == PRIOR_SHA256_V1  # a version-1 record
     assert all(r["match"] == "True" for r in _rows(RC / "e0a_reproduction.csv"))
 
 

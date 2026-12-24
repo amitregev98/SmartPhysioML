@@ -53,6 +53,7 @@ from backend.training.runner import EpisodeLog, selection_mask
 from experiments.analysis import bootstrap_ci, overall_verdict, paired_differences, paired_verdict
 from experiments.console import use_utf8_output
 from experiments.empirical_dyna import EmpiricalDynaQAgent
+from experiments.version1 import V1_PRIOR_PATH
 from experiments.mdp_validation import (
     CATEGORIES,
     REPORTED_DIFFICULTIES,
@@ -76,7 +77,8 @@ BANNER = "SIMULATION-ONLY. [SIM] profiles, reward, thresholds and budgets; synth
 TAG = 2003  # spawn-key tag of ALG-003 (disjoint from ALG-002's 2002)
 DEFAULT_SEED = 2026
 DEFAULT_OUT_DIR = Path("results") / "alg003"
-PRIOR_PATH = ROOT / "docs" / "js" / "model" / "dyna_q_prior.json"
+# Version-1 historical research (commit 0f1b6f4): the version-1 prior, never the deployed one (experiments/version1.py).
+PRIOR_PATH = V1_PRIOR_PATH
 ALPHA, GAMMA = 0.1, 0.9
 BUDGETS = (1, 5, 10, 20, 50, 100)
 FAMILIES = ("last", "emp")

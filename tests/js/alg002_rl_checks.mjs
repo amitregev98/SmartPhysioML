@@ -24,7 +24,9 @@ function mulberry32(seed) {
 const throws = (f) => { try { f(); return false; } catch { return true; } };
 const plain = (o) => ({ nStates: o.nS, nActions: o.nA, learningRate: o.alpha, discount: o.gamma, planningSteps: 0, initialQ: o.q0, random: mulberry32(1) });
 const qOf = (agent) => agent.q.map((row) => Array.from(row));
-const prior = () => JSON.parse(readFileSync(new URL("../../docs/js/model/dyna_q_prior.json", import.meta.url), "utf8"));
+// `input.priorPath` (optional) selects another prior file, e.g. the version-1 prior of the historical research
+// (experiments/historical/v1_dyna_q_prior.json); the default is the deployed prior.
+const prior = () => JSON.parse(readFileSync(input.priorPath ?? new URL("../../docs/js/model/dyna_q_prior.json", import.meta.url), "utf8"));
 
 const modes = {
   // Replays transitions through `learn` (counters) and `update` (deltas); returns both tables and the deltas.
@@ -87,7 +89,7 @@ const modes = {
     res.ties = { counts: tcounts, greedy: tie.greedyAction(0, tmask) };
     return res;
   },
-  // State 27 = ((0,2,1), LOW) of the committed prior (C-3).
+  // State 27 = ((0,2,1), LOW) of the prior (C-3; the test passes the version-1 prior).
   state27() {
     const p = prior();
     const agent = makeAgent(null, p, mulberry32(27));

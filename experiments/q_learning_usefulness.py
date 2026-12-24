@@ -81,12 +81,14 @@ from backend.training.runner import EpisodeLog, TrainingConfig, make_streams, ru
 from experiments.analysis import bootstrap_ci, paired_verdict  # noqa: E402
 from experiments.mdp_validation import guard_mask  # noqa: E402
 from experiments.svg_plot import BarGroup, Series, bar_chart, line_chart, write_svg  # noqa: E402
+from experiments.version1 import V1_PRIOR_PATH, pin_version1  # noqa: E402
 
 BANNER = "SIMULATION-ONLY. [SIM] profiles, reward and thresholds; not clinical results."
 TAG = 2002
 DEFAULT_SEED = 2026
 OUT_ROOT = Path("results") / "alg002"
-PRIOR_PATH = ROOT / "docs" / "js" / "model" / "dyna_q_prior.json"
+# Version-1 historical research (commit 0f1b6f4): the version-1 prior, never the deployed one (experiments/version1.py).
+PRIOR_PATH = V1_PRIOR_PATH
 FAMILY_R12A = 12  # E-R12a patients (common random numbers across difficulties)
 FAMILY_RANDOM = 11  # generator of the random baseline
 FAMILY_EU0 = 13
@@ -121,12 +123,13 @@ QUICK = Settings(("limited", "advanced"), 2, (0, 120, 240), 1, 1, 20, 20, 1, 120
 
 @functools.lru_cache(maxsize=1)
 def pretrain_module() -> ModuleType:
-    """`scripts/pretrain_web_agent.py` as a private module object (never run; nothing written)."""
+    """`scripts/pretrain_web_agent.py` as a private module object (never run; nothing written), pinned to the
+    version-1 protocol (`experiments.version1.pin_version1`: one target angle per set, no progression rule)."""
     spec = importlib.util.spec_from_file_location("alg002_pretrain_web_agent", ROOT / "scripts" / "pretrain_web_agent.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module
+    return pin_version1(module)
 
 
 def training_config() -> TrainingConfig:

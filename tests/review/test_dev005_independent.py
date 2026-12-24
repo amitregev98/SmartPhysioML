@@ -403,7 +403,12 @@ def reviewer_digest() -> tuple[int, str]:
             for k in range(len(settings)):
                 if not patient.session_active:
                     patient.start_session()
-                h.update(repr(patient.perform_set(settings[(k * 7 + seed) % len(settings)])).encode())
+                # PR #10 (D-098) added `repetition_angles_deg` (default None, no effect on any value)
+                # to ExerciseSettings; it is removed from the repr so this pre-D-098 digest still checks
+                # every numeric value. Its presence (None) is asserted first.
+                text = repr(patient.perform_set(settings[(k * 7 + seed) % len(settings)]))
+                assert ", repetition_angles_deg=None" in text, text
+                h.update(text.replace(", repetition_angles_deg=None", "").encode())
                 n += 1
     return n, h.hexdigest()
 

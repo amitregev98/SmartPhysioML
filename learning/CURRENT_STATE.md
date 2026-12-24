@@ -2,6 +2,12 @@
 
 > **אב-טיפוס מחקרי, לא מכשיר רפואי, לא לשימוש בהחלטות קליניות.** כל ערך מספרי הוא `[SIM]`. רק D-016..D-019 בסטטוס Approved (תשתית פיתוח בלבד); D-001..D-015 הם Preliminary או Proposed, ו-D-020..D-044 הם Proposed. מקרא: [START_HERE](START_HERE.md).
 
+**עדכון merge של PR #10 (2026-12-24, בענף האימות האלגוריתמי, merge פתוח בלי commit):** בוצע `git merge origin/main --no-commit --no-ff`, וחמשת הקונפליקטים נפתרו ידנית: `difficulty.py` (נשמרו `difficulty_index` ו-`repetition_target_angles`), `model_b_runner.py` (התיעוד אוחד, וגם תיקוני ALG-001 וגם `progression` נשמרו), `DECISIONS.md`, `WEB_AGENT_EVALUATION.md` (תוויות version 1 / version 2) ו-`main.js` (imports של `session.js` לצד `hourForAngle` ו-`repetitionAngles`).
+- ההחלטות של PR #10, D-062 (mixed targets) ו-D-063 (progression rule), מוספרו מחדש ל-**D-098** ול-**D-099**, כי ה-IDs האלה כבר תפוסים בענף הזה. כל 34 ההפניות ש-PR #10 הוסיף עודכנו.
+- קבצים חדשים או ששונו ב-merge: `progression.py` (ב-`backend/rl/`), `test_mixed_targets.py`, `test_progression.py`, `demo.js`, `difficulty.js`, `exercise.js`, `model_a.js`, `model_a_golden.json`, ו-`dyna_q_prior.json` החדש של PR #10. ה-prior **לא** נוצר מחדש.
+- תיקוני אינטגרציה: שני `# type: ignore` בבדיקות של PR #10 הוחלפו (type hints, ו-pyright ignore מתויג). ב-digest של הסימולטור (DEV-005) מוסר מה-repr רק השדה החדש `repetition_angles_deg=None`, והמספרים זהים. נוסף `progressionMinHighStreak` לבדיקת העקביות Python/JS. ה-SHA המוצמד של ה-prior עודכן ל-prior של PR #10.
+- החלטת הבעלים (D-100): Phases 1-3 נשמרים כמחקר היסטורי של version 1 ולא מורצים מחדש. `version1.py` (ב-`experiments/`) מקבע את הניסויים לפרוטוקול version 1: רק `MIXED_TARGETS` ו-`PROGRESSION` מכובים. הם קוראים את `v1_dyna_q_prior.json`, עותק זהה של ה-prior מ-commit `0f1b6f4`, בתיקייה `historical` (ב-`experiments/`). תשע הבדיקות עוברות שוב עם ה-assertions המקוריים. `test_version1_pin.py` בודק את הקיבוע ואת עובדות version 2. האפליקציה, Dyna-Q, ה-reward, הפרופילים וה-prior הפרוס לא שונו.
+
 **עדכון ALG-003 Cycle 2 (2026-12-24, סוף Cycle 2 של ה-developer):** הסקירה של Cycle 1 החזירה CHANGES_REQUIRED, ו-Cycle 2 ממתין לסקירה. מה תוקן:
 - R-1: תוויות ה-`overall` בכללי ההכרעה, עם בדיקת רגרסיה.
 - נוספה פקודת `--reanalyse`, שבונה מחדש את הפלטים מ-`raw.pkl` בלי אימון. בניתוח מחדש אף הכרעה לא השתנתה, ו-H0 עדיין נדחה דרך (c).

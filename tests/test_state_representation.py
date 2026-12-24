@@ -27,6 +27,7 @@ from backend.simulation.profiles import PROFILE_NAMES, get_profile
 from backend.training.model_b_runner import run_episode_model_b
 from backend.training.runner import EpisodeLog, StepRecord, make_streams
 from experiments import state_representation as sr
+from experiments.version1 import pin_version1
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = sr.experiment_training_config()
@@ -40,7 +41,9 @@ def _load_pretrain() -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    return module
+    # ALG-001 Cycle 2 is version-1 historical research (experiments/version1.py): compare with the
+    # version-1 protocol. The version-2 difference is pinned in tests/test_version1_pin.py.
+    return pin_version1(module)
 
 
 def _agent(n_states: int, seed: int, planning: int) -> tuple[DynaQAgent, np.random.Generator, np.random.Generator]:

@@ -113,7 +113,7 @@ JOURNAL_SUBSECTIONS = (
 )
 
 # The commits the journal may cite (Orchestrator's list, verified against git in DOC-001 call 1).
-KNOWN_COMMITS = ("92d7a80", "d5881b3", "7f29d76", "d4fa6ea", "6d2587b", "7af6788", "0c7b9c8")
+KNOWN_COMMITS = ("92d7a80", "d5881b3", "7f29d76", "d4fa6ea", "6d2587b", "7af6788", "0c7b9c8", "0f1b6f4")  # 0f1b6f4: version 1 (D-100)
 
 BIDI = frozenset("\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 

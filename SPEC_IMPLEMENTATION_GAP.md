@@ -296,6 +296,10 @@ met.
 
 ## 5. Evidence status
 
+> **Merge note (2026-12-24).** This analysis was written for version 1 (commit `0f1b6f4`). PR #10 has since
+> added mixed targets (D-098), a progression rule (D-099) and a new prior. Rows that quote simulation
+> results describe version 1; see the merge note at the top of `ALGORITHM_AUDIT.md` for what still applies.
+
 All evidence rows from the algorithm validation program are now filled in. Each phase closed with an independent
 review verdict of APPROVED:
 

@@ -29,6 +29,7 @@ from typing import Protocol, runtime_checkable
 import numpy as np
 
 from backend.core.actions import Action
+from backend.rl.progression import progression_mask
 from backend.core.difficulty import DifficultyState
 from backend.core.performance import PerformanceLevel, PerformanceProxyConfig, performance_level
 from backend.core.transitions import apply_action
@@ -80,6 +81,7 @@ def run_episode_model_b(
     *,
     learn: bool = True,
     continue_across_sessions: bool = False,
+    progression: bool = False,
 ) -> tuple[EpisodeLog, tuple[PerformanceLevel, ...]]:
     """Play one session with Model B states. With `learn` False the agent acts greedily and
     nothing is learned or decayed (frozen evaluation). Returns the log and p_1 .. p_k.
@@ -96,6 +98,9 @@ def run_episode_model_b(
     Raises ValueError for a config with a reward strategy (D-064; not supported here) and for a
     completed set without a target accuracy (D-071, Proposed), and TypeError when `learn` is False
     and the agent has no `greedy_action`.
+
+    `progression` (D-099, Proposed): after two consecutive very good sets the agent chooses (and
+    bootstraps) only among the permitted harder actions (`backend.rl.progression`).
     """
     if config.reward_strategy is not None:
         raise ValueError("the Model B runner does not support reward strategies (D-064); use reward_strategy=None")
@@ -115,11 +120,15 @@ def run_episode_model_b(
     _require_accuracy_of_completed_set(first.observation, 1)
     level = performance_level(first.observation.target_accuracy, performance)
     accuracy = first.observation.target_accuracy  # given to the safety gate (D-048)
+    high = performance.high_from
+    streak = 1 if accuracy is not None and accuracy >= high else 0  # D-099: consecutive very good sets
     levels = [level]
     steps: list[StepRecord] = []
     for t in range(1, n_sets):
-        context = SafetyContext(completed_sets=t, last_target_accuracy=accuracy)
+        context = SafetyContext(completed_sets=t, last_target_accuracy=accuracy, high_streak=streak)
         mask = selection_mask(state, context, gate, config, config.mask_mode)
+        if progression:
+            mask = progression_mask(mask, streak)
         state_index = space.index_of(state, level)
         epsilon = agent.epsilon
         if learn:
@@ -153,8 +162,13 @@ def run_episode_model_b(
         if transition.is_terminal and not bootstrap_completed:
             next_mask = None
         else:
-            next_context = SafetyContext(completed_sets=t + 1, last_target_accuracy=observation.target_accuracy)
+            next_streak = streak + 1 if observation.target_accuracy is not None and observation.target_accuracy >= high else 0
+            next_context = SafetyContext(
+                completed_sets=t + 1, last_target_accuracy=observation.target_accuracy, high_streak=next_streak
+            )
             next_mask = selection_mask(next_state, next_context, gate, config, config.mask_mode)
+            if progression:
+                next_mask = progression_mask(next_mask, next_streak)
         if learn:
             agent.learn(
                 state_index,
@@ -189,6 +203,7 @@ def run_episode_model_b(
         if transition.ends_episode:
             break
         state, level, accuracy = next_state, next_level, observation.target_accuracy
+        streak = streak + 1 if accuracy is not None and accuracy >= high else 0
     if learn and (
         config.epsilon_decay_trigger is EpsilonDecayTrigger.EVERY_EPISODE
         or steps[-1].reward_outcome is RewardOutcome.SESSION_COMPLETED

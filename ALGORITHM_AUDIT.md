@@ -29,6 +29,62 @@ not rewritten; they are corrected only by notes that say so.
 
 ---
 
+## Merge note: PR #10 (mixed targets, progression rule, new prior), 2026-12-24
+
+PR #10 (`origin/main`, commit `fa64647`) was merged into this branch after Phases 1-3. It adds mixed
+targets within a set (D-098; PR #10 called it D-062), a run-time progression rule (D-099; PR #10 called
+it D-063) and a retrained prior (`docs/js/model/dyna_q_prior.json`, git blob SHA-256 of the normalised
+file `ffa6d50e…`). Both decision IDs were renumbered because this branch already used D-062 and D-063.
+**Parts 1-3 below were measured on version 1** (commit `0f1b6f4`: one target angle per set, no
+progression rule, the D-056 prior). They were not re-run on version 2. All values remain `[SIM]`.
+
+What still holds after the merge (checked by the test suite on the merged tree):
+- The simulator is numerically unchanged with the default `mixed_targets=False` (the DEV-005 digests
+  match once the new default field is removed from the `repr`).
+- The Q-Learning and Dyna-Q update code is unchanged; the Bellman, reference-MDP and Python/JS
+  equivalence tests pass (node: logic 82/82, persistence 14/14, Dyna-Q validation 7/7).
+- Persistence and patient/arm isolation (in-memory Firebase fake) pass; C-9 (stored-agent validation)
+  is kept together with the progression rule in `docs/js/learner.js`.
+- M1 and M2 (structural properties of metric IV) do not depend on the prior: wrong direction is still
+  0.00 for every guarded policy in the version-2 table.
+
+What no longer applies, or is unverified, for version 2. Nine checks record version-1 results; before the
+version-1 pin (below) they failed on the merged tree:
+- The pre-training protocol (`scripts/pretrain_web_agent.py`) now uses mixed targets. Experiments that
+  load it (`experiments/q_learning_usefulness.py`, `dyna_validation.py`, `root_causes.py`,
+  `state_representation.py`) would now run a different protocol from the one they were pre-registered
+  with, and the stored `results/` (git-ignored) no longer reproduce:
+  `test_alg002_independent.py::test_sc1_…`, `::test_r12a_…`,
+  `test_state_representation.py::test_shared_settings_…`, `::test_equivalence_gate_…`.
+- The exact transition kernel of Phase 1 (`experiments/mdp_validation.py`) models one target angle per
+  set. It is not the kernel of the mixed-target app
+  (`test_dyna_validation_experiment.py::test_exact_pair_target_…`).
+- F2-4 / G-B4 (state 27 an untrained tie in the prior) is a fact about the version-1 prior. In the new
+  prior state 27 is trained (Q = 7.14) (`test_alg002_exploration_ties.py` ×2,
+  `test_alg002_js_q_learning.py::test_js_state_27_…`).
+- The ALG-003E reproduction of the web evaluation (§3B) does not apply the progression rule, which the
+  version-2 evaluation does (`test_alg003e_root_causes.py::test_original_metric_reproduces_…`).
+- Superseded numbers: the web evaluation now reports appropriate 0.81 for the app's agent (advanced 0.38,
+  rule 0.85; `docs/WEB_AGENT_EVALUATION.md`, version 2). The "advanced about 1 %" root-cause analysis
+  (§3B) explains version 1; its causes (HIGH start, change cost, D-055, σ = 3) still exist in the code,
+  but their effect under the progression rule has not been measured. ALG-003 E4 (online learning lowers
+  "appropriate"; Q-Learning best; H0 rejected) used the version-1 prior and no progression rule and must
+  be re-run before it is quoted for version 2.
+
+**Resolution (owner decision, 2026-12-24; D-100).** Phases 1-3 are kept as **version-1 historical research**
+and are not re-run. `experiments/version1.py` pins the research experiments to the version-1 protocol: they load
+a private copy of `scripts/pretrain_web_agent.py` with only `MIXED_TARGETS` and `PROGRESSION` set to False, and
+read `experiments/historical/v1_dyna_q_prior.json`, a verbatim copy of the prior at commit `0f1b6f4` (SHA-256 of
+the LF content `80da7475…`). The nine checks pass again with their original assertions. The app, the default
+protocol, Dyna-Q, the planning steps, the reward, the profiles and the deployed prior are unchanged.
+`tests/test_version1_pin.py` checks that the pin changes nothing but those two switches, that every research
+experiment reads the version-1 prior, that the deployed protocol and prior are version 2, and records the
+version-2 fact that state 27 is no longer an untrained tie. Every number in Parts 1-3 is a **version-1** result;
+the current (version-2) web-evaluation numbers are in `docs/WEB_AGENT_EVALUATION.md`.
+
+---
+
+
 # Part 1: MDP Validation (task ALG-001)
 
 **Process.**

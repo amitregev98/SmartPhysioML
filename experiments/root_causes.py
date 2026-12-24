@@ -71,8 +71,10 @@ from experiments.analysis import bootstrap_ci, paired_differences, paired_verdic
 from experiments.console import use_utf8_output  # noqa: E402
 from experiments.mdp_validation import exact_set_outcome, guard_mask, valid_mask  # noqa: E402
 from experiments.svg_plot import BarGroup, Series, bar_chart, line_chart, write_svg  # noqa: E402
+from experiments.version1 import V1_PRIOR_PATH, pin_version1  # noqa: E402
 
-PRIOR_PATH = ROOT / "docs" / "js" / "model" / "dyna_q_prior.json"
+# Version-1 historical research (commit 0f1b6f4): the version-1 prior, never the deployed one (experiments/version1.py).
+PRIOR_PATH = V1_PRIOR_PATH
 DEFAULT_OUT_DIR = Path("results") / "alg003e" / "root_causes"
 BANNER = "SIMULATION-ONLY [SIM]. Synthetic patients; no clinical meaning. Original metric first; SENSITIVITY columns are not the spec metric."
 LABEL = "SYNTHETIC_NON_CLINICAL"
@@ -139,12 +141,25 @@ COUNT_FIELDS = (
 
 
 def load_script(name: str) -> ModuleType:
-    """A fresh module instance of `scripts/<name>.py` (as `evaluate_web_agent._pretrain_module`)."""
+    """A fresh module instance of `scripts/<name>.py` (as `evaluate_web_agent._pretrain_module`), pinned to the
+    version-1 protocol: `pretrain_web_agent` directly, and the `_pretrain_module` of a script that loads it."""
     spec = importlib.util.spec_from_file_location(f"alg003e_{name}", ROOT / "scripts" / f"{name}.py")
     if spec is None or spec.loader is None:
         raise ImportError(name)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if name == "pretrain_web_agent":
+        return pin_version1(module)
+    loader = getattr(module, "_pretrain_module", None)
+    if callable(loader):
+
+        def pinned_loader() -> ModuleType:
+            loaded = loader()
+            if not isinstance(loaded, ModuleType):
+                raise TypeError(f"{name}._pretrain_module() did not return a module")
+            return pin_version1(loaded)
+
+        setattr(module, "_pretrain_module", pinned_loader)
     return module
 
 

@@ -27,6 +27,18 @@ PINNED_DIGEST = "695d88a6e06f6576c9089e2ca4abd18fe13fe5658a43e6304c3e47de767bb80
 PINNED_SET_COUNT = 2160
 
 
+# PR #10 (D-098) added the field `repetition_angles_deg` to ExerciseSettings; it defaults to None and
+# then changes no simulated value. It is removed from the repr so the digest pinned before that field
+# existed still checks every numeric value; its presence (None) is asserted first.
+_NEW_DEFAULT_FIELD = ", repetition_angles_deg=None"
+
+
+def _pre_d098_repr(result: object) -> str:
+    text = repr(result)
+    assert _NEW_DEFAULT_FIELD in text, text
+    return text.replace(_NEW_DEFAULT_FIELD, "")
+
+
 def simulator_digest() -> tuple[int, str]:
     """Digest over 6 profiles x seeds 0..19 x 3 settings x 2 sessions x 3 sets."""
     digest = hashlib.sha256()
@@ -41,7 +53,7 @@ def simulator_digest() -> tuple[int, str]:
                     for _ in range(3):
                         if not patient.session_active:
                             patient.start_session()
-                        digest.update(repr(patient.perform_set(settings)).encode("utf-8"))
+                        digest.update(_pre_d098_repr(patient.perform_set(settings)).encode("utf-8"))
                         count += 1
     return count, digest.hexdigest()
 

@@ -91,7 +91,8 @@ DEFAULT_SESSIONS = 4000  # [SIM] Monte Carlo sessions per measurement cell
 DEFAULT_BOOTSTRAP = 1000  # bootstrap resamples per interval
 DEFAULT_OUT_DIR = Path("results") / "alg001"
 QUADRATURE_NODES = 80  # Gauss-Hermite nodes for the integral over delta_n
-PRIOR_PATH = Path(__file__).resolve().parents[1] / "docs" / "js" / "model" / "dyna_q_prior.json"
+# Version-1 historical research (commit 0f1b6f4): the version-1 prior, never the deployed one (experiments/version1.py).
+PRIOR_PATH = Path(__file__).resolve().parents[1] / "experiments" / "historical" / "v1_dyna_q_prior.json"
 
 # Category order of a set outcome: the quit event first, then the three performance levels.
 CATEGORIES = ("QUIT", "LOW", "MEDIUM", "HIGH")

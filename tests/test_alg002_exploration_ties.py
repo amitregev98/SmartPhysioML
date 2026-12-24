@@ -22,6 +22,7 @@ from backend.training.model_b_runner import run_episode_model_b
 from backend.training.runner import EpsilonDecayTrigger
 from experiments.mdp_validation import chi_square_critical, guard_mask
 from experiments.q_learning_usefulness import make_gate, training_config
+from experiments.version1 import V1_PRIOR_PATH
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -137,7 +138,9 @@ def test_random_tie_break_is_uniform_and_reporting_takes_the_lowest_index() -> N
 
 
 def _prior() -> np.ndarray:
-    return np.array(json.loads((ROOT / "docs" / "js" / "model" / "dyna_q_prior.json").read_text(encoding="utf-8"))["q"])
+    """The version-1 prior (commit 0f1b6f4) that C-3 / F2-4 describe: historical research, experiments/version1.py.
+    The deployed version-2 prior is checked in tests/test_version1_pin.py."""
+    return np.array(json.loads(V1_PRIOR_PATH.read_text(encoding="utf-8"))["q"])
 
 
 def test_state_27_of_the_committed_prior_is_an_untrained_tie() -> None:

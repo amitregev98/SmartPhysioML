@@ -17,6 +17,7 @@ import pytest
 
 from experiments.mdp_validation import chi_square_critical
 from experiments.q_learning_validation import oracle_update
+from experiments.version1 import V1_PRIOR_PATH
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "tests" / "js" / "alg002_rl_checks.mjs"
@@ -91,8 +92,9 @@ def test_js_epsilon_rates_and_tie_break() -> None:
 
 
 def test_js_state_27_of_the_prior_is_an_untrained_tie() -> None:
+    """C-3 on the version-1 prior (commit 0f1b6f4; historical research, experiments/version1.py)."""
     n = 10_000
-    out = node("state27", {"n": n})
+    out = node("state27", {"n": n, "priorPath": str(V1_PRIOR_PATH)})
     assert out["mask"] == [True, False, False, False, False, False, True]  # KEEP and DECREASE_REPS only
     assert out["row"][0] == 0.0 and out["row"][6] == 0.0
     assert out["greedy"] == 0  # frozen-evaluation rule: lowest index -> KEEP

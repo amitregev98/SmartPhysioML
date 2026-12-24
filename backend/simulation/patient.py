@@ -185,7 +185,9 @@ class SyntheticPatient:
         total_time = 0.0  # sum of t_k
         performed = 0  # m
 
-        for _ in range(required):
+        for k in range(required):
+            # D-098: with mixed targets each repetition has its own angle (theta_k); otherwise theta.
+            theta = settings.angle_of_repetition(k)
             # All four random numbers are drawn first, always in this order.
             u = float(self._rng.random())
             z_error, z_quality, z_time = (float(z) for z in self._rng.standard_normal(3))
